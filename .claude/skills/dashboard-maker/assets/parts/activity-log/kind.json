@@ -1,0 +1,28 @@
+{
+  "kind": "activity-log",
+  "name": "활동 기록",
+  "en": "Activity log",
+  "desc": "언제 어떤 일이 일어났는지 보여 줘요",
+  "term": "dm-activity-log",
+  "shape": "rows",
+  "category": "lists",
+  "everyday": [
+    "누가 언제 무엇을 했는지",
+    "최근 작업 기록",
+    "일지처럼 어떤 사람이 한 일을 남김",
+    "시간순으로 변경 이력과 작성자 표시",
+    "본문 옆에서 최근에 일어난 사건과 조작을 차례로 확인"
+  ],
+  "variants": [
+    {
+      "id": "log-time",
+      "name": "시각 먼저",
+      "when": "작업이 언제 있었는지 시각부터 찾을 때 골라요."
+    },
+    {
+      "id": "log-detail",
+      "name": "작업 먼저",
+      "when": "어떤 작업이 있었는지 제목부터 훑을 때 골라요."
+    }
+  ]
+}

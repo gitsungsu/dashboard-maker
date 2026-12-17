@@ -1,0 +1,2 @@
+# The editor splices source text, so templates must keep LF on Windows too.
+* text=auto eol=lf

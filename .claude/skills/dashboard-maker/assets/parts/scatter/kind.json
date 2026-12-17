@@ -1,0 +1,28 @@
+{
+  "kind": "scatter",
+  "name": "산점도",
+  "en": "Scatter plot",
+  "desc": "두 숫자가 함께 어떻게 바뀌는지 점으로 찍어요",
+  "term": "t-scatter",
+  "shape": "points",
+  "category": "charts",
+  "everyday": [
+    "흩어진 점 그래프",
+    "두 수치가 관계 있는지 보기",
+    "도화지에 점을 흩뿌린 듯한 두 수치의 짝",
+    "가로축 값과 세로축 값으로 물건마다 점 찍기",
+    "두 조건이 함께 늘거나 줄어드는지 점 무리로 보기"
+  ],
+  "variants": [
+    {
+      "id": "scatter-points",
+      "name": "점 산점도",
+      "when": "두 숫자가 함께 움직이는지 살필 때 골라요."
+    },
+    {
+      "id": "scatter-quadrants",
+      "name": "가운데 기준 산점도",
+      "when": "두 숫자 모두 가운데 값보다 높은 점을 찾을 때 골라요."
+    }
+  ]
+}

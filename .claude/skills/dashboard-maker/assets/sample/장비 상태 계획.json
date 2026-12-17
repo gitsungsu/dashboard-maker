@@ -1,0 +1,429 @@
+{
+  "name": "장비 상태 대시보드",
+  "purpose": "교대 때 정지 장비를 확인하고 먼저 점검할 곳을 정해요.",
+  "viewer": "교대 근무를 시작하는 설비 담당자",
+  "screen": "현장 사무실 PC, 이동할 때는 휴대폰",
+  "direction": {
+    "product": "설비 담당자가 교대 때 살필 장비를 고르는 화면",
+    "character": "차분함, 정확함, 큼직한 숫자",
+    "world": "교대 근무표와 현장의 계기판",
+    "moments": "가동률의 변곡점과 바로 확인할 이상 목록",
+    "signature": "가동률과 운영 건수마다 09:00 기준을 표시"
+  },
+  "data": {
+    "uptime": {
+      "name": "현재 가동률",
+      "unit": "%",
+      "shape": "single",
+      "sample": {
+        "value": 94,
+        "series": [
+          83,
+          91,
+          90,
+          94
+        ]
+      },
+      "target": 95,
+      "asof": "12월 16일 09:00"
+    },
+    "running": {
+      "name": "운영 중",
+      "unit": "대",
+      "shape": "single",
+      "sample": {
+        "value": 47
+      },
+      "target": null,
+      "asof": "12월 16일 09:00"
+    },
+    "stopped": {
+      "name": "정지",
+      "unit": "대",
+      "shape": "single",
+      "sample": {
+        "value": 3
+      },
+      "target": null,
+      "asof": "12월 16일 09:00"
+    },
+    "history": {
+      "name": "시간별 가동률",
+      "unit": "%",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "06시",
+            "value": 83
+          },
+          {
+            "label": "07시",
+            "value": 91
+          },
+          {
+            "label": "08시",
+            "value": 90
+          },
+          {
+            "label": "09시",
+            "value": 94
+          }
+        ]
+      },
+      "target": null,
+      "asof": "12월 16일 09:00"
+    },
+    "alerts": {
+      "name": "확인할 이상",
+      "unit": "건",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "온도 확인",
+            "value": 2
+          },
+          {
+            "label": "압력 확인",
+            "value": 1
+          },
+          {
+            "label": "재가동 대기",
+            "value": 1
+          }
+        ]
+      },
+      "target": null,
+      "asof": "12월 16일 09:00"
+    },
+    "areas": {
+      "name": "구역별 가동 장비",
+      "unit": "대",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "가 구역",
+            "value": 16
+          },
+          {
+            "label": "나 구역",
+            "value": 15
+          },
+          {
+            "label": "다 구역",
+            "value": 16
+          }
+        ]
+      },
+      "target": null,
+      "asof": "12월 16일 09:00"
+    }
+  },
+  "drafts": [
+    {
+      "name": "교대 현황 한눈에",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "가동률과 운영·정지 수를 윗줄에서 나란히 읽고, 바로 아래에서 추세를 봐요.",
+      "good": "교대 때 현재 상태부터 빠르게 훑을 때",
+      "tradeoff": "이상만 바로 보려면 숫자 줄 아래로 시선을 내려야 해요.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "slot": "맨 위",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "data": null,
+          "reason": "어느 장비 현황인지와 자료의 기준을 같이 읽어요."
+        },
+        {
+          "id": "uptime",
+          "kind": "kpi",
+          "variant": "basic",
+          "slot": "윗줄 왼쪽",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "uptime",
+          "reason": "교대 때 가동률이 목표에 가까운지 먼저 봐요."
+        },
+        {
+          "id": "running",
+          "kind": "kpi",
+          "variant": "basic",
+          "slot": "윗줄 가운데",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "running",
+          "reason": "지금 돌고 있는 장비 수를 한눈에 읽어요."
+        },
+        {
+          "id": "stopped",
+          "kind": "kpi",
+          "variant": "basic",
+          "slot": "윗줄 오른쪽",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "stopped",
+          "reason": "멈춘 장비 수로 점검할 규모를 가늠해요."
+        },
+        {
+          "id": "history",
+          "kind": "trend",
+          "variant": "line",
+          "slot": "가운데 왼쪽",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "data": "history",
+          "reason": "출근 이후 가동률이 달라진 시점을 확인해요."
+        },
+        {
+          "id": "alerts",
+          "kind": "alert-list",
+          "variant": "comfort",
+          "slot": "가운데 오른쪽",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "alerts",
+          "reason": "확인할 이상을 유형과 건수로 읽어요."
+        },
+        {
+          "id": "areas",
+          "kind": "table",
+          "variant": "plain",
+          "slot": "맨 아래",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "data": "areas",
+          "reason": "가동 중인 장비를 구역별로 비교해 점검 위치를 정해요."
+        }
+      ]
+    },
+    {
+      "name": "이상부터 확인",
+      "layout": "issues",
+      "mood": "warm",
+      "density": "airy",
+      "difference": "확인할 이상과 점검할 구역을 왼쪽에 이어 놓고, 오른쪽에는 현재 숫자를 쌓아요.",
+      "good": "경고를 보고 어느 구역부터 살필지 바로 정할 때",
+      "tradeoff": "시간 흐름을 보려면 아래 그래프까지 내려가야 해요.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "simple",
+          "slot": "맨 위",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "data": null,
+          "reason": "어느 장비 현황인지와 자료의 기준을 같이 읽어요."
+        },
+        {
+          "id": "alerts",
+          "kind": "alert-list",
+          "variant": "comfort",
+          "slot": "윗줄 왼쪽",
+          "size": {
+            "columns": 4,
+            "rows": 2
+          },
+          "data": "alerts",
+          "reason": "확인할 이상을 유형과 건수로 읽어요."
+        },
+        {
+          "id": "stopped",
+          "kind": "kpi",
+          "variant": "inline",
+          "slot": "윗줄 오른쪽",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "stopped",
+          "reason": "멈춘 장비 수로 점검할 규모를 가늠해요."
+        },
+        {
+          "id": "running",
+          "kind": "kpi",
+          "variant": "inline",
+          "slot": "오른쪽 둘째 줄",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "running",
+          "reason": "지금 돌고 있는 장비 수를 한눈에 읽어요."
+        },
+        {
+          "id": "areas",
+          "kind": "table",
+          "variant": "striped",
+          "slot": "가운데 왼쪽",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "data": "areas",
+          "reason": "가동 중인 장비를 구역별로 비교해 점검 위치를 정해요."
+        },
+        {
+          "id": "uptime",
+          "kind": "kpi",
+          "variant": "inline",
+          "slot": "오른쪽 셋째 줄",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "uptime",
+          "reason": "교대 때 가동률이 목표에 가까운지 먼저 봐요."
+        },
+        {
+          "id": "history",
+          "kind": "trend",
+          "variant": "bar",
+          "slot": "맨 아래",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "data": "history",
+          "reason": "출근 이후 가동률이 달라진 시점을 확인해요."
+        }
+      ]
+    },
+    {
+      "name": "구역별 탐색",
+      "layout": "menu",
+      "mood": "ink",
+      "density": "compact",
+      "difference": "왼쪽에 구역 메뉴를 두고, 오른쪽에서 가동 장비 표와 흐름을 내려 읽어요.",
+      "good": "근무 중 구역별 장비 수를 자주 찾아볼 때",
+      "tradeoff": "메뉴가 공간을 써서 숫자 한 개에 쓸 수 있는 폭이 좁아요.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "slot": "맨 위",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "data": null,
+          "reason": "어느 장비 현황인지와 자료의 기준을 같이 읽어요."
+        },
+        {
+          "id": "menu",
+          "kind": "sidebar",
+          "variant": "menu",
+          "slot": "왼쪽",
+          "size": {
+            "columns": 2,
+            "rows": 3
+          },
+          "data": null,
+          "reason": "구역 이름을 왼쪽에서 같은 자리로 찾을 수 있어요.",
+          "fields": {
+            "title": "점검 구역",
+            "first": "가 구역",
+            "second": "나 구역",
+            "third": "다 구역"
+          }
+        },
+        {
+          "id": "areas",
+          "kind": "table",
+          "variant": "striped",
+          "slot": "오른쪽 위",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "data": "areas",
+          "reason": "가동 중인 장비를 구역별로 비교해 점검 위치를 정해요."
+        },
+        {
+          "id": "running",
+          "kind": "kpi",
+          "variant": "inline",
+          "slot": "오른쪽 둘째 줄 왼쪽",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "running",
+          "reason": "지금 돌고 있는 장비 수를 한눈에 읽어요."
+        },
+        {
+          "id": "stopped",
+          "kind": "kpi",
+          "variant": "inline",
+          "slot": "오른쪽 둘째 줄 오른쪽",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "stopped",
+          "reason": "멈춘 장비 수로 점검할 규모를 가늠해요."
+        },
+        {
+          "id": "history",
+          "kind": "trend",
+          "variant": "area",
+          "slot": "오른쪽 아랫줄",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "data": "history",
+          "reason": "출근 이후 가동률이 달라진 시점을 확인해요."
+        },
+        {
+          "id": "uptime",
+          "kind": "kpi",
+          "variant": "basic",
+          "slot": "맨 아래 왼쪽",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "data": "uptime",
+          "reason": "교대 때 가동률이 목표에 가까운지 먼저 봐요."
+        },
+        {
+          "id": "alerts",
+          "kind": "alert-list",
+          "variant": "compact",
+          "slot": "맨 아래 오른쪽",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "data": "alerts",
+          "reason": "확인할 이상을 유형과 건수로 읽어요."
+        }
+      ]
+    }
+  ]
+}

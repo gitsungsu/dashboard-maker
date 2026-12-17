@@ -1,0 +1,28 @@
+{
+  "kind": "state-timeline",
+  "name": "상태 타임라인",
+  "en": "State timeline",
+  "desc": "상태가 언제 시작해 언제 끝났는지 보여 줘요",
+  "term": "t-gantt",
+  "shape": "events",
+  "category": "charts",
+  "everyday": [
+    "가동과 정지가 시간에 따라",
+    "시간대로 상태 보기",
+    "시간 축 위에 켜짐과 멈춤 구간을 색 띠로 표시",
+    "시간표처럼 각 상태가 이어진 길이와 시작 종료 시각",
+    "장비별 가동과 중단이 언제 얼마나 지속됐는지 확인"
+  ],
+  "variants": [
+    {
+      "id": "timeline-bars",
+      "name": "시간 막대",
+      "when": "어떤 상태가 얼마나 오래 이어졌는지 비교할 때 골라요."
+    },
+    {
+      "id": "timeline-list",
+      "name": "시작과 끝 목록",
+      "when": "각 상태의 정확한 시작과 종료 시각을 읽을 때 골라요."
+    }
+  ]
+}

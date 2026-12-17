@@ -1,0 +1,28 @@
+{
+  "kind": "stacked-bar",
+  "name": "누적 막대 차트",
+  "en": "Stacked bar chart",
+  "desc": "한 막대를 여러 항목으로 나눠 구성을 보여 줘요",
+  "term": "t-stack",
+  "shape": "rows",
+  "category": "charts",
+  "everyday": [
+    "한 막대 안에 여러 조각",
+    "부분을 쌓은 막대",
+    "블록을 쌓듯 한 기둥에 여러 성분을 붙임",
+    "가로축 항목별로 전체와 그 안의 세부 구성 비교",
+    "하나의 막대가 여러 색 구간으로 이어짐"
+  ],
+  "variants": [
+    {
+      "id": "stack-total",
+      "name": "실제 크기 누적",
+      "when": "항목별 전체 크기와 구성을 함께 볼 때 골라요."
+    },
+    {
+      "id": "stack-share",
+      "name": "비중 누적",
+      "when": "전체 크기가 달라도 구성 비율을 비교할 때 골라요."
+    }
+  ]
+}

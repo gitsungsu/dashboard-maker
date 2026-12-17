@@ -1,0 +1,268 @@
+"""Export layout and data from the current draft, including the editor's changes."""
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+import drafts
+import editor
+import parts
+import terms
+from htmldoc import Document, atomic, digest, read, projected
+
+
+def repeat_span(style, axis):
+    match = re.search(rf"\bgrid-{axis}\s*:\s*span\s+(\d+)", style)
+    return int(match[1]) if match else 1
+
+
+def view_behavior(doc, node):
+    events = []
+    for item in doc.nodes:
+        if item is node or not (node.body <= item.start < item.end <= node.close):
+            continue
+        nearest = item.parent
+        while nearest and not nearest.id:
+            nearest = nearest.parent
+        if nearest is not node:
+            continue
+        if item.tag == "title" and item.parent.tag in {"svg", "circle", "rect", "path"}:
+            events.append("마우스를 올리면 " + "".join(parts.FieldText(doc.source[item.body:item.close]).fragments) + " 안내가 보입니다.")
+        elif item.tag == "details":
+            events.append("접힌 제목을 누르면 설명을 펴거나 접습니다.")
+        elif item.tag in {"input", "select", "button"}:
+            events.append("입력하거나 고를 수 있습니다. 시안에서 실제 자료를 불러오거나 바꾸지는 않습니다.")
+    return list(dict.fromkeys(events)) or ["마우스를 올리거나 눌러도 따로 바뀌는 내용이 없습니다."]
+
+
+def collect(path, source, decisions=None):
+    doc = Document(source)
+    meta = drafts.metadata(doc)
+    if not meta:
+        raise ValueError("계획에서 만든 시안의 화면 정보가 없어요.")
+    design = meta["design"]
+    columns = drafts.LAYOUTS[design["layout"]][0]
+    notes = editor.notes_at(editor.state_dir(path))
+    library = parts.catalog()
+    items = []
+    for index, node in enumerate(doc.parts.values()):
+        attrs = node.attrs
+        kind, variant_id = attrs["data-part"], attrs["data-variant"]
+        definition = library[kind]
+        variant = next(v for v in definition["variants"] if v["id"] == variant_id)
+        word = terms.by_id()[definition["term"]]
+        style = attrs.get("style", "")
+        fields, values = parts.data(doc, node)
+        saved = meta.get("baseline", {}).get(node.id, {})
+        requests = [note["request"] for note in notes
+                    if note.get("part_id") == node.id and note.get("status") == "done"]
+        own = projected(doc, {child.id for child in doc.descendants(node)}, node, own=True)
+        unchanged = saved.get("hash") == digest(own) and saved.get("order") == index
+        reason = saved["reason"] if unchanged else "에디터에서 바꿈 · " + (" / ".join(requests) if requests else variant["when"])
+        parent = node.parent
+        while parent and not parent.id:
+            parent = parent.parent
+        states = dict(drafts.STATES)
+        if kind == "loading":
+            states["로딩"] = fields.get("description") or fields.get("title", states["로딩"])
+        if kind == "empty-state":
+            states["빈 화면"] = fields.get("description") or fields.get("title", states["빈 화면"])
+        if kind == "error-state":
+            states["오류"] = fields.get("description") or fields.get("title", states["오류"])
+        rendered_text = "".join(parts.FieldText(doc.fragment(node)).fragments)
+        missing = re.search(r"값 없음 \d+개", rendered_text)
+        if missing:
+            states["값이 없을 때"] = missing[0]
+        items.append({"id": node.id, "name": node.name, "kind": kind, "variant": variant_id,
+                      "terms": {"ko": definition["name"], "en": definition["en"],
+                                "dictionary": word["name"]},
+                      "variant_name": variant["name"], "slot": attrs["data-slot"], "order": index + 1,
+                      "parent": parent.id if parent else None,
+                      "size": {"columns": repeat_span(style, "column"), "rows": repeat_span(style, "row")},
+                      "fields": fields, "visible_fields": list(doc.own_fields(node)),
+                      "values": values, "style": style, "reason": reason,
+                      "data": {"name": values.get("label", fields.get("title", node.name)), "unit": values.get("unit"),
+                               "shape": definition["shape"], "target": values.get("target"), "limits": values.get("limits"),
+                               "asof": values.get("asof", fields.get("asof", "")), "fake": bool(values.get("fake") or "가짜 데이터" in fields.get("asof", "")),
+                               "sample": {key: values[key] for key in ("value", "series", "rows", "matrix", "points", "events") if key in values}},
+                      "states": states, "interactions": view_behavior(doc, node),
+                      "override": attrs.get("data-user-choice") == "true",
+                      "warning": variant.get("warn", {}).get("why")})
+    tops = [part for part in items if not part["parent"]]
+    sizes = [(part["size"]["columns"], part["size"]["rows"]) for part in tops]
+    for part, (row, column) in zip(tops, drafts.position_grid(sizes, columns)):
+        part["position"] = {"row": row, "column": column}
+    for part in items:
+        part.setdefault("position", {"inside": part["parent"]})
+    return {"version": 1, **{k: meta[k] for k in ("name", "purpose", "viewer", "screen", "direction")},
+            "design": design, "tokens": drafts.tokens(design),
+            "grid": {"columns": columns, "tracks": drafts.tracks(design), "gap": drafts.tokens(design)["gap"], "min_row_height": 88,
+                     "max_width": 1440, "mobile": {"at": 390, "breakpoint": 720, "columns": 1,
+                                                  "gap": 12, "edge": 12, "padding": 16, "title": 24,
+                                                  "order": [part["id"] for part in tops]}},
+            "parts": items, "decisions": decisions or {}}
+
+
+def sample_text(value):
+    if value is None:
+        return "값 없음"
+    if isinstance(value, dict):
+        labels = {"x": "가로", "y": "세로", "start": "시작", "end": "끝",
+                  "value": "값", "detail": "설명", "segments": "구성"}
+        pieces = [str(value["label"])] if "label" in value else []
+        pieces += [f"{labels.get(k, k)} {sample_text(v)}" for k, v in value.items() if k != "label"]
+        return " ".join(pieces) or "없음"
+    if isinstance(value, list):
+        return " / ".join(map(sample_text, value)) or "없음"
+    return str(value)
+
+
+def markdown(spec):
+    grid = spec["grid"]
+    t = spec["tokens"]
+    out = [f"# {spec['name']} 설계서", "", f"- 목적 · {spec['purpose']}", f"- 보는 사람 · {spec['viewer']}",
+           f"- 화면 · {spec['screen']}", "", "## 화면 배치", "",
+           f"넓은 화면은 {grid['columns']}열, 간격 {grid['gap']}px, 한 줄 최소 높이 {grid['min_row_height']}px입니다.",
+           "폭 390px에서는 읽는 순서대로 한 열에 놓고, 바깥 여백과 부품 사이 간격을 각각 12px로 둡니다.",
+           "", "~~~text"]
+    top = [part for part in spec["parts"] if not part["parent"]]
+    count = max((p["position"]["row"] + p["size"]["rows"] - 1 for p in top), default=0)
+    for row in range(1, count + 1):
+        labels = ["·"] * grid["columns"]
+        for p in top:
+            r, c = p["position"]["row"], p["position"]["column"]
+            if r <= row < r + p["size"]["rows"]:
+                labels[c-1] = p["id"] if r == row else "↑"
+                for j in range(c, min(len(labels), c - 1 + p["size"]["columns"])):
+                    labels[j] = "─"
+        out.append(" | ".join(labels))
+    out += ["~~~", ""]
+    if spec["design"]["layout"] == "menu":
+        out += ["왼쪽 첫 두 열의 폭은 각각 최대 124px입니다. 나머지 네 열은 남은 폭을 똑같이 나눕니다.", ""]
+    elif spec["design"]["layout"] == "focus":
+        out += ["오른쪽 두 열의 폭은 각각 최대 144px입니다. 나머지 네 열은 남은 폭을 똑같이 나눕니다.", ""]
+    out += ["## 색과 글자", "", "| 쓰임 | 밝은 화면 | 어두운 화면 |", "|---|---|---|"]
+    roles = ("화면 바탕", "부품 바탕", "주요 글자", "보조 글자", "테두리", "강조", "강조 바탕 위 글자")
+    for key, label in zip(drafts.ROLES, roles):
+        a, b = t["colours"][key]
+        out.append(f"| {label} | #{a} | #{b} |")
+    out += ["", f"글꼴은 {t['font']} 순서로 고릅니다. 기본 {t['body']}px, 제목 {t['title']}px, 주요 숫자 {t['number']}px, 줄 높이 {t['line_height']}배입니다.",
+            f"간격은 {t['grid_step']}px 단위로 잡습니다. 부품 안쪽 여백은 {t['padding']}px, 모서리는 {t['radius']}px입니다.",
+            "", "## 부품", ""]
+    for p in spec["parts"]:
+        pos, data = p["position"], p["data"]
+        place = f"{pos['inside']} 안쪽" if "inside" in pos else f"{pos['row']}행 {pos['column']}열 시작"
+        out += [f"### {p['name']} ({p['id']})", "",
+                f"- 종류와 모양 · {p['terms']['ko']} / {p['terms']['en']} · {p['variant_name']}",
+                f"- 자리와 크기 · {p['slot']}, {place}, 열 {p['size']['columns']}칸 × 행 {p['size']['rows']}칸, 읽는 순서 {p['order']}",
+                f"- 고른 이유 · {p['reason']}"]
+        field_labels = {"title": "제목", "description": "설명", "first": "첫 항목", "second": "둘째 항목",
+                        "third": "셋째 항목", "action": "버튼", "delta": "비교 값", "value": "표시 값", "unit": "표시 단위"}
+        visible = [f"{label} ‘{p['fields'][key]}’" for key, label in field_labels.items()
+                   if key in p["visible_fields"] and p["fields"].get(key)]
+        if visible:
+            out.append("- 화면에 보이는 글자 · " + ", ".join(visible))
+        if data["shape"] != "none":
+            sample = " / ".join(sample_text(v) for v in data["sample"].values()) or "없음"
+            shape = {"single": "숫자 하나", "series": "값의 순서", "rows": "항목 목록",
+                     "matrix": "격자", "points": "가로·세로 값", "events": "시작·끝 시각"}[data["shape"]]
+            target = data["target"] if data["target"] is not None else "없음"
+            limits = data["limits"] if data["limits"] is not None else "없음"
+            out += [f"- 데이터 · {data['name']} · 단위 {data['unit'] or '기록 없음'} · 형식 {shape}",
+                    f"- 기준과 한계 · {data['asof'] or '기록 없음'} · 목표 {target} · 한계 {limits}",
+                    f"- 예시 값{' (가짜 데이터)' if data['fake'] else ''} · {sample}"]
+        if p["style"]:
+            style = dict(rule.strip().split(":", 1) for rule in p["style"].split(";") if ":" in rule)
+            labels = {"min-height": "최소 높이", "font-size": "글자 크기", "background": "부품 바탕",
+                      "color": "글자 색", "--dm-accent": "강조 색"}
+            changes = [f"{label} {style[key].strip()}" for key, label in labels.items() if key in style]
+            if changes:
+                out.append("- 부품 모양 값 · " + ", ".join(changes))
+        out += [f"- {label} · {message}" for label, message in p["states"].items()]
+        out += ["- 마우스 및 클릭 · " + " ".join(p["interactions"])]
+        if p["override"]:
+            out.append("- 직접 고른 부품 · " + (p["warning"] or "그대로 넣기를 선택했어요."))
+        out.append("")
+    if spec["decisions"].get("confirmed_with_findings"):
+        out += ["## 확정할 때의 선택", "", "검사 결과와 열린 메모를 확인하고 현재 시안으로 확정했어요.", ""]
+        out += [f"- {item['message']}" for item in spec["decisions"].get("findings", [])]
+        out += [f"- 열린 메모 · {note['name']} · {note['request']}" for note in spec["decisions"]["open_notes"]]
+    return "\n".join(out) + "\n"
+
+
+def write(path, *, source=None, decisions=None):
+    source = read(path) if source is None else source
+    spec = collect(path, source, decisions)
+    for filename, content in (("설계서.md", markdown(spec)),
+                              ("설계서.json", json.dumps(spec, ensure_ascii=False, indent=2, allow_nan=False) + "\n")):
+        output = path.parent / filename
+        if output.resolve() != output.absolute():
+            raise ValueError("설계서 경로가 다른 폴더를 가리켜요.")
+        atomic(output, content)
+    return spec
+
+
+def rebuild(spec):
+    def render_children(parent):
+        return [drafts.render_part(p, children=render_children(p["id"]))
+                for p in spec["parts"] if p["parent"] == parent]
+    meta = {key: spec[key] for key in ("name", "purpose", "viewer", "screen", "direction", "design")}
+    return drafts.page(meta, render_children(None))
+
+
+def signature(source):
+    doc = Document(source)
+    design = drafts.metadata(doc).get("design", {})
+    def parts_in_order():
+        for node in doc.parts.values():
+            attrs = node.attrs
+            style = attrs.get("style", "")
+            parent = node.parent
+            while parent and not parent.id:
+                parent = parent.parent
+            yield (node.id, attrs["data-part"], attrs["data-variant"], attrs["data-slot"],
+                   repeat_span(style, "column"), repeat_span(style, "row"), parent.id if parent else None)
+    return design.get("layout"), list(parts_in_order())
+
+
+def verify(spec_file, draft):
+    saved = json.loads(read(spec_file))
+    rebuilt = rebuild(saved)
+    actual = signature(read(draft))
+    rebuilt_layout = signature(rebuilt)
+    expected = [(p["id"], p["kind"], p["variant"], p["slot"], p["size"]["columns"],
+                 p["size"]["rows"], p["parent"]) for p in saved["parts"]]
+    sequential = [p["order"] for p in saved["parts"]] == list(range(1, len(expected) + 1))
+    return (sequential and actual == rebuilt_layout and expected == rebuilt_layout[1]
+            and saved["grid"]["columns"] == drafts.LAYOUTS[actual[0]][0])
+
+
+def main(argv=None):
+    sys.stdout.reconfigure(encoding="utf-8")
+    args = sys.argv[1:] if argv is None else argv
+    parser = argparse.ArgumentParser(description="설계서 만들기. 다시 맞춰 보려면 verify 설계서.json 시안.html을 적으세요.")
+    if args and args[0] == "verify":
+        parser.prog += " verify"
+        parser.add_argument("spec", type=Path)
+        parser.add_argument("draft", type=Path)
+        parsed = parser.parse_args(args[1:])
+    else:
+        parser.add_argument("draft", type=Path)
+        parsed = parser.parse_args(args)
+    try:
+        if hasattr(parsed, "spec"):
+            ok = verify(parsed.spec, parsed.draft)
+            print("부품의 번호, 종류, 모양, 순서, 자리, 크기가 모두 같아요." if ok else "시안과 설계서의 배치가 달라요.")
+            return 0 if ok else 1
+        write(parsed.draft.resolve())
+        print("설계서.md와 설계서.json을 만들었어요.")
+    except (ValueError, OSError, KeyError, TypeError, StopIteration) as error:
+        print(f"설계서를 처리하지 못했어요. {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+

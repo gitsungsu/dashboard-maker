@@ -1,0 +1,28 @@
+{
+  "kind": "bar-rank",
+  "name": "가로 막대 그래프",
+  "en": "Horizontal bar chart",
+  "desc": "큰 값부터 항목을 나란히 비교해요",
+  "term": "dm-bar-rank",
+  "shape": "series",
+  "category": "charts",
+  "everyday": [
+    "순위가 있는 가로 막대",
+    "가로로 긴 막대 그래프",
+    "가장 큰 항목부터 가로줄 길이로 비교",
+    "순서대로 쌓인 가로 막대와 왼쪽 이름",
+    "항목마다 자를 한 개씩 눕힌 것처럼 수치 비교"
+  ],
+  "variants": [
+    {
+      "id": "rank-bar",
+      "name": "가로 순위 막대",
+      "when": "항목별 크기를 막대 길이로 비교할 때 골라요."
+    },
+    {
+      "id": "rank-dot",
+      "name": "점으로 찍은 순위",
+      "when": "항목이 많을 때 끝점으로 값의 위치를 읽어요."
+    }
+  ]
+}

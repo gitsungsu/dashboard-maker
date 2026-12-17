@@ -1,0 +1,36 @@
+{
+  "kind": "gauge",
+  "name": "게이지",
+  "en": "Gauge",
+  "desc": "예를 들어 압력 눈금이 0~10일 때 측정값 7을 호 위의 각도에 대응시켜요",
+  "term": "dm-gauge",
+  "shape": "single",
+  "category": "numbers",
+  "everyday": [
+    "속도계처럼 생긴 그래프",
+    "반원 계기판",
+    "자동차 계기판처럼 바늘과 둥근 눈금",
+    "반원 위에서 압력이나 수치가 어느 정도인지 읽기",
+    "요약 카드 안의 부채꼴 계기와 현재값"
+  ],
+  "variants": [
+    {
+      "id": "gauge-arc",
+      "name": "채운 반원",
+      "when": "목표까지 얼마나 찼는지 반원으로 읽을 때 골라요.",
+      "warn": {
+        "why": "반원보다 한 줄 막대가 현재 값과 목표를 비교하기 쉬워요.",
+        "instead": "progress/progress-bar"
+      }
+    },
+    {
+      "id": "gauge-dial",
+      "name": "바늘 반원",
+      "when": "현재 값의 위치를 바늘로 가리킬 때 골라요.",
+      "warn": {
+        "why": "반원보다 한 줄 막대가 현재 값과 목표를 비교하기 쉬워요.",
+        "instead": "progress/progress-bar"
+      }
+    }
+  ]
+}

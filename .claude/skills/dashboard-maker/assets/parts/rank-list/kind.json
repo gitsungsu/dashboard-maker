@@ -1,0 +1,28 @@
+{
+  "kind": "rank-list",
+  "name": "순위 목록",
+  "en": "Ranked list",
+  "desc": "항목을 값이 큰 순서로 읽어요",
+  "term": "dm-rank-list",
+  "shape": "series",
+  "category": "lists",
+  "everyday": [
+    "숫자 큰 순서 목록",
+    "순위를 매긴 목록",
+    "성적표나 리더보드처럼 등수와 이름 나열",
+    "첫째부터 아래로 순서를 매긴 명단",
+    "목록 왼쪽에 등수를 쓰고 값이나 이름을 줄마다 표시"
+  ],
+  "variants": [
+    {
+      "id": "rank-number",
+      "name": "번호 순위",
+      "when": "몇 위인지 번호부터 읽을 때 골라요."
+    },
+    {
+      "id": "rank-reading",
+      "name": "값 우선 순위",
+      "when": "앞선 항목의 값을 빠르게 비교할 때 골라요."
+    }
+  ]
+}
