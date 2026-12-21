@@ -1,0 +1,37 @@
+{
+  "synthetic": true,
+  "shift_minutes": 480,
+  "events": [
+    {
+      "start": 0,
+      "end": 150,
+      "label": "RUN"
+    },
+    {
+      "start": 150,
+      "end": 180,
+      "label": "FAULT"
+    },
+    {
+      "start": 180,
+      "end": 240,
+      "label": "RUN"
+    },
+    {
+      "start": 240,
+      "end": 300,
+      "label": "PM"
+    },
+    {
+      "start": 300,
+      "end": 480,
+      "label": "RUN"
+    }
+  ],
+  "alarms": {
+    "RF Match": 4,
+    "Vacuum": 2,
+    "Cooling": 1
+  },
+  "target_pct": 85
+}

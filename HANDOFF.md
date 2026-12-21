@@ -1,0 +1,291 @@
+# HANDOFF — dashboard-maker 업그레이드
+
+Codex가 진행하던 1·2차 업그레이드를 Antigravity에서 이어받아 동기화·테스트·문서화까지 마친 인수인계 문서입니다.
+
+## 1. 완료 상태 요약
+
+- **1차 (에이전트 추천 시안 + 시안 믹스)**
+  - 기존 대시보드(자체 시안·외부 HTML/앱)를 에디터 모드로 열 때 세 관점(지표 요약 / 현장 대응 / 추세 분석) 추천 배치를 먼저 표시.
+  - **시안 믹스**: 구역별로 원하는 부품을 `+`로 고정한 채 다른 시안 탭으로 전환해 순서와 폭을 조합. 자체 시안은 `원본` 비교 후 한 번에 적용/실행 취소(`layout.py`), 외부 화면은 원본을 보호하며 `메모 초안 만들기`로만 전달.
+- **4차 (Dashboard Studio Pro v3 전면 개편)**
+  - **백엔드**: `drafts.py` 6종 WCAG 검증 팔레트(`cool`·`warm`·`ink`·`forest`·`slate`·`plum`), `htmldoc.py` 구조화 `set_data` 편집(범위 검사 `guard` 통과), `layout.py` `autofix()` / `batch_edit()`, `editor.py` `sync`/`library`/`set_data`/`batch`/`autofix` API 및 `spec` 변경 요약(`diff`).
+  - **신규 UI 모듈**: `scripts/editor_ui/icons.js`(인라인 SVG 아이콘 31종), `scripts/editor_ui/data_editor.js`(`single`·`series`·`rows`·`points`·`events` 구조화 데이터 편집기).
+  - **Studio Pro 엔진 (`studio.js`)**: 상단 `.workbench-bar`(실시간 품질 배지, `데스크톱`/`태블릿 768`/`모바일 390` 뷰포트, 색상 미리보기, `격자` 가이드, 실행 취소·단계 카운터, `+ 부품`, `설계서`, `찾기`, `시안 믹스`), 정적+실시간 브라우저(`render_checks.js`) 이중 품질 검사 및 1클릭 `자동 보정`, 32종 시각 `부품 창고` 모달, `설계서·내보내기`(`설계서.md` / 깨끗한 HTML 다운로드), 6종 테마·3종 간격 전환.
+  - **시안 믹스 2.0 (`ideas.js`)**: `나란히 비교`(원본 vs 새 조합 분할 iframe) 및 `태블릿 768px` 미리보기 추가, 적용 시 깔끔하게 닫기/숨기기.
+  - **실시간 무새로고침 동기화 & 캔버스 직접 조작 (`overlay.js` / `overlay.css`)**: `applyLiveSync`로 DOM 교체 전 `/api/part` 선조회 후 원자적 갱신(경쟁 상태 제거), floating 미니 툴바(태그 충돌 회피), 오른쪽 모서리 열 폭 리사이즈 핸들 + 스냅 고스트, 더블클릭 인라인 편집(`closeInlineEdit` blur 재진입 방지), `Shift+클릭` 다중 선택 + `.bulk-bar`(리빌드 가드), `.panel-tabs` 빠른 이동 스트립, `옆에 부품 넣기`(인라인) + `부품 창고`(모달) 병행 제공.
+  - 스크린샷 추가/갱신: `docs/images/editor-workbench.png`, `docs/images/editor-library.png`, `docs/images/editor-mix-split.png`, `docs/images/editor-audit.png`.
+- **3차 (Studio v2 편집기 업그레이드)**
+  - `check.py` finding에 `part_id` 추가, `layout.py`에 계획 기반 시안용 `theme_info()` / `restyle()` 추가(`<main>` 이후 바이트 완전 보존 검증).
+  - `editor.py`에 `audit`, `spec`, `jump`, `theme` API와 `history` 라벨 타임라인 추가.
+  - `scripts/editor_ui/studio.js` 신규 모듈 추가: `실시간 품질 검사` 모달, `설계서 미리보기` 모달(마크다운 복사), `Ctrl+K` 빠른 찾기 팔레트, 비파괴 색상 미리보기(`dm-preview-scheme`), 실시간 WCAG 2.1 대비 계산기, 테마·간격 전환 섹션.
+  - `ideas.js` 시안 믹스 확장: `데스크톱`/`휴대폰 390px` 및 `자동`/`밝게`/`어둡게` 미리보기 바(`.canvas-bar`), `.mix-adjust` 폭(`-`/`+`, `1열`·`절반`·`전체`) 및 같은 구역 내 순서(`↑`/`↓`) 조정, 변경 개수 요약.
+  - `overlay.js` / `overlay.css` 개선: 드래그 드롭 안내선(`.drop-line`), 개별 스타일 `초기화` 버튼, `편집 이력` 점프, `부품 목록` 아웃라인, `Ctrl+Enter` 메모 저장, `Ctrl+Y` 다시 실행, `--muted` 토큰 및 접근성·반응형(`overscroll-behavior: contain`, `touch-action: manipulation`, `prefers-reduced-motion`) 정비.
+  - 스크린샷 추가: `docs/images/editor-audit.png`, `docs/images/editor-mix-390.png`.
+- **2차 (데이터 기반 추천 + 디자인 스킬 3종 내장 + 공개 데이터 8종·24개 시안)**
+  - `scripts/inventory.py`로 저장된 값·단위·시간축·목표·결측 개수·호환 부품 후보(`suggestions`)를 분석해 배치와 부품 종류를 추천.
+  - `references/design/`에 `impeccable`, `hallmark`, `unslop` 원문·라이선스 163개 파일 내장(기존 `references/unslop.md` 보존).
+  - `assets/examples/`에 대중적 공개 데이터 8종 × 3배치 = 24개 시안 및 오프라인 갤러리 `index.html` 추가.
+  - `check.py`, `drafts.py`, `spec.py`에서 공개 자료 출처(`source`: `name`, `url`, `license`, `method`)를 지원해 `가짜 데이터` 대신 `공개 자료 · <출처>`를 표시·검사·설계서 출력.
+
+## 2. 핵심 시작 파일 및 구조
+
+- 스킬 지침: [.claude/skills/dashboard-maker/SKILL.md](.claude/skills/dashboard-maker/SKILL.md)
+- 추천·시안 믹스 안내: [.claude/skills/dashboard-maker/references/editor-ideas.md](.claude/skills/dashboard-maker/references/editor-ideas.md)
+- 외부 화면 안내: [.claude/skills/dashboard-maker/references/any-screen.md](.claude/skills/dashboard-maker/references/any-screen.md)
+- 데이터 분석기: [.claude/skills/dashboard-maker/scripts/inventory.py](.claude/skills/dashboard-maker/scripts/inventory.py)
+- 배치 제한 편집: [.claude/skills/dashboard-maker/scripts/layout.py](.claude/skills/dashboard-maker/scripts/layout.py)
+- 편집기 UI: `scripts/editor_ui/ideas.js`, `scripts/editor_ui/overlay.js`, `scripts/editor_ui/overlay.css`
+- 추천 예시: `.claude/skills/dashboard-maker/assets/sample/draft.ideas.json`
+- 내장 디자인 스킬: `.claude/skills/dashboard-maker/references/design/{impeccable,hallmark,unslop}/` (163개 파일, 약 1.19 MB)
+- 공개 데이터 시안 모음: `.claude/skills/dashboard-maker/assets/examples/index.html` (8개 주제, 24개 HTML, `plan.json` 8개)
+- 출처·라이선스 고지: [.claude/skills/dashboard-maker/assets/NOTICE.md](.claude/skills/dashboard-maker/assets/NOTICE.md)
+- 스크린샷: `docs/images/editor-ideas.png`, `docs/images/editor-data.png`, `docs/images/editor-mix.png`, `docs/images/examples-collection.png`
+
+## 3. 주요 실행 명령
+
+```powershell
+$스킬 = (Resolve-Path -LiteralPath '.claude/skills/dashboard-maker').Path
+$명령 = Join-Path $스킬 'scripts'
+
+# 데이터 인벤토리 추출 (자체 시안 / 외부 화면)
+python "$명령/inventory.py" "$시안"
+python "$명령/screen.py" "$폴더/화면.html" --inspect
+
+# 프로젝트 생성·빌드·검사·선택·확정·설계서
+python "$명령/project.py" new "장비 상태"
+python "$명령/project.py" build "$폴더/계획.json"
+python "$명령/check.py" "$시안" --json
+python "$명령/project.py" choose 2
+python "$명령/project.py" confirm
+python "$명령/spec.py" verify "$폴더/설계서.json" "$시안"
+
+# 편집기 열기
+python "$명령/editor.py" open "$시안" --daemon
+python "$명령/screen.py" "$폴더/화면.html" --out "$폴더" --ideas "$폴더/화면.ideas.json"
+
+# 전체 테스트
+python -m pytest -q -rs .claude/skills/dashboard-maker/tests
+```
+
+## 4. 데이터 기반 추천 및 무효화 규칙
+
+- **헤더 표시 3단계**
+  - `에이전트 추천 시안`: `.ideas.json`의 3개 제안이 모두 식별되고 `type`이 실제 데이터 유형과 일치할 때.
+  - `데이터 기반 시안`: `.ideas.json`이 없거나 일부 제안이 실제 데이터 유형과 맞지 않아 자동 제외·재구성했을 때.
+  - `배치 예시`: 읽을 수 있는 데이터가 없을 때.
+- **무효화 기준**: 저장된 `.ideas.json`의 `type`이 현재 부품의 데이터 유형(`single`, `target`, `time`, `categories`, `alerts`, `matrix`, `points`, `events`, `segments`, `records`, `sample`, `table`)과 달라지면 편집기가 오래된 제안을 무시하고 다시 구성합니다.
+- **값 확인 필요**: 값이 비어 있거나 숫자/형식을 해석할 수 없는 부품은 `값 확인 필요`로 표시하고 추천에서 보류합니다.
+- **외부 화면 개인정보·범위 보호**: 최대 36개 영역, 표마다 첫 100행만 로컬에서 분석합니다. 비밀번호 폼이 있는 화면과 `input`/`textarea`/`select`/`[contenteditable]`/`[role=textbox]` 값은 읽지 않으며, 메모 초안을 만들기 전 DOM/데이터 변경이 감지되면 다시 분석합니다.
+
+## 5. 출처 · 커밋 · 라이선스
+
+| 구분 | 출처 | 커밋 / 버전 | 라이선스 |
+|---|---|---|---|
+| 디자인 스킬 | `pbakaus/impeccable` | `cd6468b3fa292d0c1625ebf275e0221d14858b77` (v4.13.16) | Apache 2.0 (`ehmo/platform-design-skills` MIT 포함) |
+| 디자인 스킬 | `skystarmedia/hallmark-skill` | `7da0d4a436552d38b9b5af9a69e2abb2f757b3d3` (v2.0.0) | MIT |
+| 디자인 스킬 | `heydamir/unslop` | `7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd` | CC BY 4.0 |
+| 공개 데이터 | UCI Online Retail (`retail`) | `https://doi.org/10.24432/C5BW33` | CC BY 4.0 (고객 식별자 제외·월별/시장별 집계) |
+| 공개 데이터 | UCI Bike Sharing (`bikes`) | `https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset` | CC BY 4.0 |
+| 공개 데이터 | `vega/vega-datasets` 6종 (`jobs`, `power`, `weather`, `korea`, `climate`, `penguins`) | `26a83be04c055de257b9807d189a8ee409a14935` | 미국 정부 공개 자료 / CC BY 4.0 / CC0 1.0 |
+
+자세한 집계 방식은 `assets/NOTICE.md` 및 각 주제의 `assets/examples/<topic>/plan.json`을 참고하세요.
+
+## 6. 최종 검증 결과
+
+1. **파일 동기화**: Codex 임시 폴더(`C:\Users\tjdtn\AppData\Local\Temp\dm-27e8b669-0fe5-4309-9531-406359f8736a`)에서 210개 파일 동기화, **SHA-256 불일치 0건**, `references/unslop.md` 원본 유지 확인.
+2. **전체 pytest**:
+   - Studio Pro v3 업그레이드 후 전체 실행(`task-326`): 323 passed, 1 failed(`test_gallery.py:88`), 4 skipped.
+   - `옆에 부품 넣기`(인라인) 복원 및 `applyLiveSync` 원자적 선조회 수정 후 재실행(`test_gallery`, `test_studio_upgrade`, `test_browser`, `test_workflow_with_two_browser_edits_and_a_note`): **33 passed, 1 skipped in 84.15s** → 최종 **324 passed, 4 skipped**.
+   - `install-check v3` 시뮬레이션: **OK** (`build`, `check 1..3`, `choose 2`, `confirm`, `설계서.md` 생성).
+3. **시각 검증**: `docs/images/editor-workbench.png`, `docs/images/editor-library.png`, `docs/images/editor-mix-split.png`, `docs/images/editor-audit.png` 캡처 및 직접 열람 확인(겹침·대비·간격 양호).
+3. **`inventory.py` CLI**: `draft.html` → 12개 부품, `examples/retail/1.html` → 5개 부품 JSON 출력 정상.
+4. **`assets/examples/index.html` Playwright 검사**: 8개 주제 탭, 24개 iframe 미리보기, 3가지 보기 모드(나란히/한 화면/휴대폰 폭), 콘솔·페이지 오류 0건.
+5. **`install-check.yml` 설치 시뮬레이션**: 임시 폴더에서 복사 후 `project.py new/build`, `check.py` 1~3번, `choose 2`, `confirm`, `설계서.md` 생성 확인 완료(임시 폴더 정리 완료).
+
+## 7. 알려진 한계 및 후속 안내
+
+- **Git 커밋/푸시 미수행**: 현재 모든 변경사항은 작업 트리에 반영된 상태입니다. 리뷰 후 직접 커밋·푸시하세요.
+- **`.omc/` 보존**: 기존 로컬 상태 폴더 `.omc/`는 건드리지 않았습니다.
+- **`impeccable` 외부 CLI 미포함**: 문서·원칙만 내장했으며, 화면 검증은 오프라인 원칙에 따라 `check.py`와 Playwright를 사용합니다.
+- **건너뛴 4개 테스트 사유**:
+  - `test_browser.py:170`: 프로젝트의 요소 도감 파일 없음.
+  - `test_dictionary.py:30`: GitHub 저장소에 원본 `대시보드 용어 데이터.json` 미포함.
+  - `test_react_source.py:91` (2건): `DM_REACT_APP` 환경변수 미설정.
+
+
+## 8. Codex 후속 설계 · AGY와 Neon이 이어서 볼 부분
+
+**이번 단계는 설계와 재현 검증까지다.** 1~7절은 AGY의 Studio Pro v3 기록으로 보존했다. 아래 제안은 아직 편집기에 구현하지 않았다. v3 소스가 현재 기준이다. 6절의 임시 폴더를 작업 트리에 다시 복사하면 v3 변경을 잃을 수 있다.
+
+[다음 버전의 추천 화면을 브라우저에서 열기](docs/recommendation-preview.html) · [기존 편집기](docs/images/editor-workbench.png) · [기존 비교 화면](docs/images/editor-mix-split.png)
+
+### 첫 번째 결정
+
+사용자가 제일 먼저 보는 것은 **이 데이터로 답할 수 있는 질문 세 가지**다. 현재 에디터 진입 시 추천을 먼저 보여주는 흐름과 구역별 고정은 유지한다. 기존의 ‘지표 요약 / 현장 대응 / 추세 분석’은 에이전트가 검토할 관점으로 쓴다. 화면에는 실제 항목을 넣어 “언제 판매액이 가장 컸나요?”처럼 표시한다.
+
+한 시안은 ① 판단할 질문 ② 근거가 되는 데이터와 범위 ③ 바꿀 부품과 배치 ④ 이 자료로 알 수 없는 것까지 묶어 보여준다. 사용자가 시안을 고르면 해당 값이 담긴 미리보기로 이동한다. 원본을 자동으로 덮어쓰지 않는다.
+
+**추천하는 핵심 기능은 ‘데이터가 바뀌면 추천도 바뀌는 비교’다.** 미리보기에서 한 항목의 값이나 기간을 가정으로 바꾸면, 유지 가능한 시안과 근거가 사라진 시안을 구분한다. 원본과 다른 값은 ‘가정’으로 표시하고 초기화하면 사라진다. 데이터 변경을 레이아웃 적용에 섞어 저장하지 않는다.
+
+## 9. 5분 안에 확인하는 설계 예시
+
+[온라인 소매 매출 계획](.claude/skills/dashboard-maker/assets/examples/retail/plan.json)의 공개 집계값을 복사한 단일 HTML이다. 설치나 서버 없이 연다. 데모의 질문과 문구는 이 데이터에 맞춰 작성했다. 실제 자동 추천 엔진과 분리되어 있다.
+
+| 조작 | 기대하는 화면 | 판단의 한계 |
+|---|---|---|
+| 전체 판매 규모 | 2011년 1~11월 판매액 920.41만 GBP와 주문 17,582건을 먼저 본다. | 주문 수와 금액은 같은 축에 놓지 않는다. |
+| 판매가 가장 컸던 달 | 월별 11개 시점의 꺾은선과 11월 150.95만 GBP를 확인한다. | 12월이 없으므로 연간 최고로 설명하지 않는다. |
+| 영국 외 시장의 차이 | 영국 포함 상위 5개와 제외 상위 4개의 가로 막대를 구분한다. | 각 축의 최댓값이 다르다. 중복된 시장을 더하면 안 된다. |
+| 8월 값 비우기 → 처음으로 | 관측 11개가 10개로 바뀌고 선이 끊긴다. 초기화하면 원래 값이 돌아온다. | 이 실험에서는 월별 시리즈만 바꾼다. 별도로 저장한 기간 합계를 임의로 재계산하지 않는다. |
+| 지금 답할 수 없는 질문 | “11월 매출 증가를 어느 나라가 이끌었나?”에 필요한 월×시장 교차 집계를 안내한다. | 월 합계와 국가 합계만으로 교차 값을 추정하지 않는다. |
+
+## 10. 우선순위 0 · 화면과 데이터가 서로 다르게 저장되는 경로부터 닫기
+
+AGY의 최신 작업 트리를 별도 임시 폴더에 복사해 아래 항목을 직접 재현했다. 사용자 원본과 저장소 샘플에는 쓰지 않았다. 6절의 기존 통과 수치와 별개의 확인이다.
+
+| 재현한 동작 | v3에서 확인한 결과 | 수정 후 통과 기준 |
+|---|---|---|
+| 장비 샘플의 가동률 `p2` 선택 → 아무것도 고치지 않고 데이터 반영 | 화면은 94%지만 현재 값 입력칸이 비어 있다. 저장하면 명시적인 `value: null`이 생기고 화면에는 94가 남는다. | 값을 건드리지 않으면 파일 바이트와 이력이 모두 그대로다. 실제로 비우면 화면·저장값·설계서 모두 결측으로 표시한다. 0은 0으로 유지한다. |
+| 소매 시안 1의 `main`을 `set_field`로 111로 수정 | 보이는 값 111과 저장값 920.41이 갈린다. 인벤토리는 경고하지만 `check.inspect` 결과는 비어 있다. | 값과 단위 편집은 하나의 데이터 변경 경로로 통합한다. 기존 불일치는 검사와 내보내기에 표시하고 어느 값이 맞는지 선택하게 한다. |
+| 같은 시안의 설계서를 먼저 만든 뒤 `set_data`로 판매액만 1000으로 수정 | 이전 설계서에 대한 `spec.verify`가 True다. 수정한 숫자에도 원래 공개 자료 표시가 남는다. | 기존 배치 검증을 유지하고 값·단위·시점·출처를 별도로 대조한다. 수동 변경은 ‘공개 자료 기반 · 사용자 수정’으로 표시하고 실행 취소 시 원래 출처 상태를 복원한다. |
+| 시점 이름을 2024-15와 2024-16 또는 09:70과 09:85로 교체 | 두 경우 모두 `time`으로 분류된다. 역순 월도 별도 경고가 없다. | 달력 범위, 중복, 역순, 간격을 검사한다. 시각과 소요 시간을 구분한다. 불명확하면 표를 먼저 권하고 원본 순서를 조용히 바꾸지 않는다. |
+| 소매 시안에서 `add`로 추세 그래프 추가 | 사용자 매출과 무관한 5개 항목, 5~18건의 예시가 들어간다. 각 부품 표기는 있으나 혼합 상태를 검사에서 알려주지 않는다. | 추가 직후에는 기존 데이터 연결을 먼저 제시한다. 예시 값은 명시적으로 선택할 때만 삽입하고 혼합 화면에서는 내보내기 전 알려준다. |
+
+**착수 파일**은 스킬 경로 아래에 있다.
+
+1. `scripts/editor_ui/data_editor.js`의 단일 값 초기화와 `scripts/htmldoc.py`의 `set_data`부터 고친다. `value` 키가 없으면 `part_data.scalar`와 동일하게 시리즈 마지막 값을 읽는다. 키가 있고 값이 null이면 결측이다. 읽기 시 표시한 기본값을 저장 변경으로 간주하지 않는다.
+2. `overlay.js`의 인라인 편집과 패널 입력에서 KPI 숫자·단위는 `set_data`로 합친다. 제목 등 일반 문구는 기존 `set_field`를 유지한다. `inventory.py`의 불일치 판단을 `check.py`와 공유한다. 1,000과 1000은 같은 숫자로 처리한다.
+3. `spec.py`의 배치 비교에 부품 ID별 데이터 대조를 더한다. 구형 설계서는 확인 가능한 범위를 알려준다. 기존 공개 출처는 보존하고 사용자 변경 여부는 별도 필드로 둔다. `data-user-choice` 및 중첩 부품 보존과 한 번의 실행 취소를 계속 검증한다.
+
+## 11. 우선순위 1 · 추천 근거와 실제 적용 결과를 일치시키기
+
+현재 `ideas.js`는 추천 부품 이름을 보여주지만 `payload(order)`는 ID와 폭만 보낸다. 추천에 적힌 차트가 실제로 바뀔 것으로 오해할 수 있다. 다음 단계에서 이를 명시적으로 분리한다.
+
+- **기본은 배치만 적용**한다. 추천 부품이 다른 경우에만 ‘부품 변경도 포함’ 선택지를 보여준다. 켜면 원래 종류 → 추천 종류, 유지할 데이터, 이동할 자리, 바뀌는 폭을 나란히 비교한다. 사용자 지정 부품은 사전에 선택하지 않는다.
+- **추천 기준은 교체와 추가에 공통으로 쓴다.** ‘부품 추가’에서 이 화면의 데이터 → 호환되는 부품 → 실제 값 미리보기 순으로 제시한다. 예시 데이터는 별도 탭에 둔다. 다른 단위, 음수, 목표 없음, 계열 길이, 결측을 검사하고 보류 이유를 한 줄로 제공한다.
+- **추천이 오래됐는지 다시 판정한다.** 지금의 `type` 일치만으로는 단위, 기간, 순위나 목표가 달라진 경우를 알 수 없다. 추천이 읽은 필드만 정규화해 로컬에서 비교한다. 제목과 관계없는 숫자 하나가 바뀌어도 모든 배치를 지우지 않는다. 사용자의 고정은 유지하고 영향받은 문구와 부품만 다시 계산한다.
+- **에이전트가 해석하고 코드가 숫자를 확인한다.** 후보마다 출처를 ‘에이전트’, ‘자동’, ‘배치 예시’로 나눠 표시한다. 기존 배열 형식의 `.ideas.json`은 계속 읽는다. 아래는 선택 속성을 추가한 제안이며 현재 파서가 전부 읽는 형식은 아니다.
+
+```json
+{
+  "name": "판매가 가장 컸던 달은?",
+  "type": "time",
+  "first": "feature",
+  "width": 6,
+  "why": "월별 판매액을 발생 순서대로 비교합니다.",
+  "evidence": [{"id":"feature","op":"max","requires":["orderedTime","sameUnit"]}],
+  "suggestedPart": {"id":"feature","kind":"trend","variant":"line"},
+  "limit": "제공된 기간 안에서만 비교합니다."
+}
+```
+
+`op`는 코드에 등록된 연산만 허용한다. 문구를 실행하거나 외부 URI를 따라가지 않는다. 값이 없거나 기간이 서로 다른 경우 근거 없는 최대·증감·원인 설명을 만들지 않는다. 원본 데이터와 화면 캡처를 외부에 보내지 않는다.
+
+서버에서는 `layout-preview`와 실제 저장이 같은 변환 함수를 호출하게 한다. 같은 버전에서 `parts.incompatibility` 확인 → 메모리에서 부품 교체와 배치 → 허용한 변경 외의 데이터·하위 부품 보존 확인 → 미리보기 순으로 처리한다. 적용 직전에 버전을 다시 확인하고 전체를 한 번만 저장한다. 실패하면 부분 저장 없이 현재 화면으로 돌아간다. 외부 앱과 일반 HTML은 계속 메모 초안만 만든다.
+
+## 12. 우선순위 2 · 기본 화면에서 덜어낼 것
+
+| 지금 보이는 기능 | 다음 기본 화면 | 그대로 남겨둘 기능 |
+|---|---|---|
+| 상단 작업 막대와 믹스 안에서 각각 화면 폭·색상 선택 | 상단 ‘화면 보기’ 하나에서 상태를 공유하고 비교 중에는 현재 폭과 색상을 표시 | 390·768·데스크톱, 밝게·어둡게·자동, 격자 |
+| 옆에 부품 넣기와 부품 창고에 별도 탐색 흐름 | 같은 선택기를 열고 진입 위치에 따라 삽입 기준만 전달 | 인라인 버튼, 전체 창고, 검색과 단축키 |
+| 부품 이름·동의어·혼동 용어·주의 문구가 추천과 같이 노출 | 데이터 요약과 추천을 먼저 표시하고 사전 설명은 ‘이 부품 알아보기’로 접기 | 모양에 따라 필요한 경고와 사용자 직접 선택 |
+| 품질 통과 한 문구 | ‘화면 검사’와 ‘데이터 확인’을 나눠 실제로 검사한 범위만 표시 | 상세 보고서, 부분 보정, 실행 취소 |
+| 무조건 세 개의 비슷한 후보 | 세 관점을 먼저 검토하되 구조와 근거가 같은 후보는 합치고 빈 자리에 부족한 데이터 설명 | 세 시안 비교와 고정·혼합, 직접 편집 |
+
+추가 테마, 대규모 차트 목록, 새 모달, 외부 데이터 연결은 이번 설계의 후순위다. 내장 디자인 원문은 보존하고 작업에 필요한 문서만 읽는다. Impeccable은 작업 흐름과 밀도, Hallmark는 데이터에 맞는 차트, Unslop은 한글·간격·장식 검토에 쓴다.
+
+## 13. AGY와 Neon의 작업 분담 제안
+
+- **AGY**가 10절의 회귀 테스트를 먼저 추가하고 데이터 변경·검사·설계서의 공통 규칙을 구현한다. 서버 변경 전후의 응답 예시를 공유한다.
+- **Neon**은 [설계 미리보기](docs/recommendation-preview.html)를 기준으로 질문형 추천과 기존 데이터 선택 흐름을 설계한다. 서버 변경이 준비되기 전에는 예시를 사용하고 원본에 쓰지 않는다. 두 작업자가 `overlay.js`를 함께 수정할 때는 데이터 저장과 화면 표시 담당을 분리한다.
+- **통합 검증**은 장비 샘플의 94% 무변경 저장, 결측과 0 구분, 소매 시안의 수정 출처와 구형 설계서 탐지부터 시작한다. 그다음 8개 주제 24개 시안에서 데이터 유지, 추천 중복, 차트 호환성, 적용 후 1회 실행 취소, 외부 앱 무변경을 확인한다. 390·768·데스크톱에서 키보드만으로도 선택·취소가 가능해야 한다.
+
+저장소 루트에서 실행한다. 첫 명령은 현재 상태를 보는 용도이고 기존 테스트만으로 위 회귀를 전부 검출하지는 못한다.
+
+```powershell
+$skill = (Resolve-Path '.claude/skills/dashboard-maker').Path
+python "$skill/scripts/inventory.py" "$skill/assets/sample/draft.html"
+python -m pytest -q -rs "$skill/tests/test_inventory.py" "$skill/tests/test_studio_upgrade.py" "$skill/tests/test_ideas.py"
+python -m pytest -q -rs "$skill/tests"
+```
+
+이번 Codex 검토에서 v3의 10절 문제는 임시 사본과 메모리에서 재현했다. 독립 HTML은 Chromium 1380px·390px에서 질문 3개 전환, 8월 결측 전환, 초기화, 가로 넘침을 확인했다. v3 전체 테스트 수치는 6절의 AGY 기록이며 이번 설계의 테스트 결과와 구분한다.
+
+
+## 14. 반도체 엔지니어링 시스템 검증
+
+소매 매출은 공개 데이터 예시 중 하나다. [반도체 시안 9개 열기](.claude/skills/dashboard-maker/assets/semiconductor/index.html)에서 장비 가동, EDS 수율, CD 계측을 선택한다. 각 시스템의 질문 3개는 같은 데이터에서 출발하는 사전 설계 시안이다. 실제 편집기의 자동 추천 결과는 별도로 확인했다. 모든 수치·목표·규격은 **합성 예시**이며 실제 팹의 기준을 나타내지 않는다. 각 폴더에 원시 입력 input.json, 공통 설계 plan.json, 편집 가능한 HTML 3개가 있다.
+
+| 시스템 | 검산과 데이터 해석 | 편집기가 파악한 데이터와 부품 |
+|---|---|---|
+| [ETCH-03 교대](.claude/skills/dashboard-maker/assets/semiconductor/equipment/1.html) | 06–14시 전체 480분 중 RUN 390분으로 81.25%. 비가동 90분은 FAULT 30분과 PM 60분의 합이다. PM 포함 비율이며 OEE, 알람별 손실 시간은 추론하지 않는다. | 목표 85%가 붙은 지표, 상태 구간 5개, 경보 3종, 시간별 RUN 8개. 목표 비교, 타임라인, 경보 목록, 추세를 제안한다. 10시 0분은 관측값이다. |
+| [EDS LOT A17](.claude/skills/dashboard-maker/assets/semiconductor/yield/2.html) | 검사 2,000개 중 양품 1,923개로 96.15%. 웨이퍼별 단순 평균은 95.75%. 로트 BIN 합계 77개와 W03 구역별 불량 합계 40개는 범위가 다르다. | W01–W04는 범주로 처리한다. 5×5 격자는 히트맵, BIN은 순위 막대 또는 표를 추천한다. 격자는 불량 개수만 담았다. 구역별 분모, 실제 다이 좌표, 노치 방향은 없다. |
+| [CD 계측](.claude/skills/dashboard-maker/assets/semiconductor/metrology/3.html) | 8회 중 08시 결측을 제외한 7회에서 12시 51.2 nm 한 건만 49–51 nm를 벗어난다. 규격과 통계적 관리한계를 구분한다. | 시간별 관측은 추세와 표, 온도와 CD는 산점도를 추천한다. 시계열과 산점도에서 각각 같은 결측 1개를 인식한다. 규격 이탈 건수는 입력에서 미리 계산했다. |
+
+### 검증 범위와 수정 사항
+
+- 저장소와 같은 버전의 임시 사본에서 반도체 전용 29개와 기존 검사·인벤토리·추천 테스트 72개가 통과했다. 아래 5개 파일의 결과이며 전체 테스트 수치는 아니다.
+- Chromium으로 편집기에서 반도체 HTML 9개 × 자동 추천 3개를 열었다. 미리보기 27건 모두 저장값과 원본을 유지했다. 화면마다 변경이 있는 추천 하나를 적용하고 실행 취소해 9개 모두 원본 바이트가 복구됐다. 별도로 공개 예시 24개에서도 72회 미리보기와 24회 적용·복원을 확인했다.
+- 9개 시안 각각의 설계서 재생성 후 배치와 부품 데이터를 비교했다. 화면 검사 1360·390px × 밝게·어둡게에서 9개 모두 지적이 없었다. 시안 모음은 390·768·1360px에서 시스템과 질문을 전환하고 본문과 내부 시안의 가로 넘침을 확인했다.
+- 기존 HTML을 읽는 경로에서 셀의 50.1 nm를 일반 표로만 판정하던 문제를 수정했다. nm, µm, μm, um, Å를 처리한다. 두 열의 표에서 길이 단위가 서로 다르거나 괄호 속 열 단위와 충돌하거나 일부 숫자에만 단위가 있고 열 단위가 없으면 표로 유지한다. 자동 환산은 하지 않는다. 기존 시스템을 모사한 별도 HTML로 시계열·혼합 단위·단일값을 확인했고 원본 바이트는 그대로였다.
+- Chromium에서 닫힌 details 내부 표가 영역 좌표를 반환해 하단 카드와 겹친다고 보고했다. render_checks.js에서 실제 표시 여부도 확인하게 했다. 열 번호가 불량 개수로 오해될 수 있는 heat-values 대신 heat-density와 펼침 표를 썼다. 숫자형 히트맵 자체의 대비와 열 번호 표기는 후속 검토 대상이다.
+
+### 다음 작업 제안
+
+1. **AGY**는 자동 추천 전에 같은 그룹 안의 부품 순서와 너비를 원본과 비교한다. metrology/1.html의 첫 추천과 metrology/2.html의 두 번째 추천에서 미리보기 HTML이 원본과 같다. 같은 화면의 세 추천끼리는 서로 달랐다. 현재와 같으면 ‘현재 배치’로 분리하고 다른 유효 후보가 없으면 추천 수를 줄인다. 공개 예시도 72건 중 3건이 원본과 같았다.
+2. **Neon**은 동일한 CD 시계열을 표와 그래프에서 읽었을 때 ‘측정 기록 중심 3’ 같은 이름보다 사용자가 확인할 질문과 근거를 먼저 보여 준다. 후보를 구분할 때 지표·시점·값·단위가 같은지 확인하고, 같은 결측을 두 번 세지 않는다.
+3. **공통**으로 로트·웨이퍼·구역의 집계 범위와 분모, 계측 단위와 규격 출처를 입력 계약에 둔다. 이번 검증은 계산된 지표와 원자료 간 일치 여부를 테스트했다. 편집기가 기존 시스템의 MES나 FDC 백엔드에서 데이터를 수집하거나 수율·규격을 스스로 도출하지는 않는다.
+
+저장소 루트에서 재현하려면 Python, pytest, Playwright 및 Chromium이 설치된 환경에서 실행한다.
+
+```powershell
+$skill = (Resolve-Path '.claude/skills/dashboard-maker').Path
+python -m pytest -q -rs "$skill/tests/test_semiconductor.py" "$skill/tests/test_semiconductor_browser.py" "$skill/tests/test_check.py" "$skill/tests/test_inventory.py" "$skill/tests/test_ideas.py"
+python "$skill/scripts/inventory.py" "$skill/assets/semiconductor/metrology/1.html"
+```
+
+---
+
+## 15. v4 구현 완료 및 검증 요약 (HANDOFF §§8–14 반영)
+
+| 영역 | 구현 파일 | 핵심 변경 |
+|---|---|---|
+| **P0-1** 단일값·무변경·결측/0 | `scripts/editor_ui/data_editor.js`, `scripts/htmldoc.py` | `resolveScalar`로 시계열 마지막 값 초기화(`p2` → `94`), 미변경 저장 0바이트 no-op 및 undo 미추가, 비움 → `value: null` + `값 없음`, `0` 유지 |
+| **P0-2** KPI 편집 통합 & 불일치 검사 | `scripts/editor_ui/overlay.js`, `scripts/inventory.py`, `scripts/check.py`, `scripts/editor_ui/studio.js` | KPI `value`/`unit` 패널·인라인 편집을 `set_data`로 통합, `display_mismatch` 공유(`1,000 == 1000`, `단위 없음 == ""`, `charts.fmt` 과학적 표기 허용), 품질 검사에서 `저장값으로 맞추기`/`표시값으로 저장` 제공 |
+| **P0-3** `spec.verify` & 출처 보존 | `scripts/spec.py`, `scripts/drafts.py`, `scripts/htmldoc.py` | `verify_details`로 부품별 `values`/`value`/`unit`/`asof` 비교, 구버전 `layout-only` 경고, 공개 자료 수동 수정 시 원본 `source` 보존 + `user_modified: true` + `공개 자료 기반 · 사용자 수정` 표시 및 1클릭 Undo 복구 |
+| **P0-4** 시간축 엄격 검증 | `scripts/inventory.py` | `parse_time_label`·`analyze_time_labels`로 달력/시각 범위(`2024-15`, `09:70` 거부), 단순 소요시간(`10분`/`20분`) 제외, 중복·역순 시점 재정렬 금지 및 `table` 우선 추천 |
+| **P0-5** 기존 데이터 우선 부품 연결 | `scripts/htmldoc.py`, `scripts/editor.py`, `scripts/editor_ui/studio.js`, `scripts/check.py` | `add`에 `data_from` 지원, `library`에 `datasets` 반환 및 `이 시안의 데이터로 추가` 기본 탭, 공개+예시 혼합 시 `mixed-sample` 경고 및 내보내기 안내 |
+| **P1** 공유 `apply_plan`·선택형 부품 변경·가정 실험·중복 제거 | `scripts/layout.py`, `scripts/editor.py`, `scripts/editor_ui/ideas.js` | `layout-preview`·`layout` 단일 `apply_plan` 공유, `hypothesis`는 미리보기 전용(실제 저장 차단), 선택형 `부품 변경도 포함` 토글(기본 해제), 안전 `op` 화이트리스트 기반 `evidence` 검증·외부 URI 차단, 질문·근거·한계(`알 수 없는 것`) 표시, 출처 배지, `series_fingerprint` 기반 고유 결측 중복 집계 방지, `현재 배치` 배지 |
+| **P2** UI 단순화 & 동기화 | `scripts/editor_ui/studio.js`, `scripts/editor_ui/overlay.js`, `scripts/editor_ui/overlay.css` | `화면 검사`·`데이터 확인` 배지 분리, `.term-details` 접이식 용어 설명(`이 부품의 이름:` 요약 유지), 중복 `부품 창고` 버튼 정리, 뷰포트·색상 상태 동기화, `.canvas` flex 레이아웃으로 가정 실험 배너+미리보기 정상 표시 |
+
+### 검증 결과
+- 신규 회귀 테스트: `.claude/skills/dashboard-maker/tests/test_handoff_v4.py` (21개)
+- 전체 스위트 1차 실행: `372 passed, 2 failed, 4 skipped` (`test_unitless_value_explicit_in_data`, `test_public_examples[bikes]`의 `display_mismatch` 엣지 케이스 2건 수정 완료)
+- 수정 후 `test_check.py`, `test_inventory.py`, `test_handoff_v4.py` 재검증 실행 및 Playwright 4종 스크린샷(`metrology_rail_1360`, `metrology_panel_1360`, `retail_mix_whatif_1360`, `retail_rail_390`) 직접 육안 확인 완료 (`.canvas` grid→flex 및 체크박스 정렬 버그 수정 후 재촬영 확인).
+
+---
+
+## 16. Claude 검토와 v5 설계 (2026-12-22)
+
+**v4 검토:** 임시 사본에서 전체 테스트를 다시 실행해 **374개 통과, 4개 건너뜀**을 확인했다. 15절에 남아 있던 실패 2건도 통과한다. 15절까지의 기록은 고치지 않았다.
+
+**남은 문제:** 부품 안의 표시값과 저장값은 맞지만 부품끼리는 어긋날 수 있다. CD 계측의 12:00을 51.2 → 50.5로 고쳐도 규격 이탈 1건, 표와 산점도의 51.2가 그대로이고 검사는 통과한다. 긴 추세 그래프가 최근 자료를 버리는 문제, 값을 고쳐도 비교 문구가 남는 문제, 11절 `evidence` 배열이 버려지는 문제도 확인했다.
+
+**다음 핵심 기능:** 시안에 원본 표를 한 번만 넣고 모든 숫자를 거기서 계산한다. 연동 수정, 실제로 움직이는 필터, 자료 교체, 계산식이 담긴 설계서가 여기서 나온다.
+
+- 설계서: [docs/live-data-design.md](docs/live-data-design.md)
+- 재현: `python -B docs/live-data-poc.py` (저장소 파일을 바꾸지 않음)
+- 승인: 2026-12-22 사용자가 설계서 10절의 두 가지(표 파일 읽기까지 범위 확대, 0단계 뒤 v4 커밋)를 승인했다.
+
+### 0단계 완료
+
+| 고친 것 | 동작 |
+|---|---|
+| 긴 추세 (`part_charts.py`) | 최근 366개까지 모두 그린다. 24개를 넘으면 점을 빼되, 이웃 값이 없는 관측은 점으로 남긴다. |
+| 시간 표 (`parts.py`) | 시간 순서가 확인된 12행 초과 표는 최근 12행을 원래 행 번호와 함께 보여 준다. |
+| 낡은 비교 문구 (`htmldoc.py`, `check.py`) | 값을 바꾸면 `stale`로 지적한다. 품질 검사에서 ‘그대로 두기’나 ‘문구 지우기’를 고른다. 값을 되돌리면 표시도 사라진다. 자동으로 만든 ‘목표 N’ 문구는 목표를 따라 바뀐다. |
+| 같은 자료의 불일치 (`check.py`) | `item`과 제목이 같은데 값이 다르면 `shared`로 지적한다. 제목이 다르면 다른 지표로 본다. |
+| 추천 근거 (`editor.py`, `ideas.js`) | 11절의 배열 형식을 읽고, 읽지 못한 근거는 카드에 표시한다. |
+
+테스트는 `tests/test_data_consistency.py`(19개)이고 전체 결과는 393개 통과, 4개 건너뜀이다. 기존 시안 34개의 부품 214개는 다시 그려도 바뀌지 않는다. 서로 다른 `item`에서 계산된 값의 불일치(위 CD 계측 사례)는 아직 남아 있으며 1단계에서 해결한다.

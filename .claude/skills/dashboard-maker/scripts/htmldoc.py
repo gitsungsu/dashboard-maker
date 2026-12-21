@@ -314,6 +314,11 @@ def edit(source, operation, target, **args):
         if any(part.start >= item.body and part.end <= item.close for part in doc.parts.values()):
             raise ValueError("이 글자 안에 다른 부품이 있어요.")
         changes = [(item.body, item.close, escape(str(args["value"]), quote=False))]
+        if args["field"] == "delta":
+            values = json.loads(node.attrs.get("data-values", "{}"))
+            if values.pop("delta_basis", None):
+                changes.append((node.start, node.body, with_attrs(
+                    source[node.start:node.body], {"data-values": parts.json_attr(values)})))
     elif operation == "set_style":
         prop, value = args["property"], args["value"]
         if prop not in STYLE_RULES or (value and not re.fullmatch(STYLE_RULES[prop], value)):
@@ -328,6 +333,89 @@ def edit(source, operation, target, **args):
             rules.append(f"{prop}: {value}")
         changes = [(node.start, node.body, with_attrs(source[node.start:node.body],
                                                      {"style": "; ".join(rules)}))]
+    elif operation == "set_data":
+        import inventory
+        raw_values = args.get("values")
+        if not isinstance(raw_values, dict):
+            raise ValueError("데이터 형식이 올바르지 않아요.")
+        fields, old_values = parts.data(doc, node)
+        meta = parts.catalog()[node.attrs["data-part"]]
+        variant = node.attrs["data-variant"]
+        new_values = dict(raw_values)
+        for keep_key in ("item", "label", "shape", "fake", "source", "limits", "user_modified", "delta_basis"):
+            if keep_key in old_values and keep_key not in new_values:
+                new_values[keep_key] = old_values[keep_key]
+        issue = parts.incompatibility(meta, meta, new_values)
+        if issue:
+            raise ValueError(issue)
+        def _norm_payload(vals):
+            return parts.payload(meta["shape"], vals) + str(vals.get("asof"))
+        has_mismatch = bool(inventory.display_mismatch(meta, fields, old_values))
+        extra_fields = args.get("fields") or {}
+        if not args.get("force") and not has_mismatch and not extra_fields and _norm_payload(new_values) == _norm_payload(old_values):
+            return source, {"count": len(doc.parts) - 1, "name": node.name, "selected": target}
+        data_changed = _norm_payload(new_values) != _norm_payload(old_values)
+        new_fields = dict(fields)
+        for f_key, f_val in extra_fields.items():
+            if isinstance(f_key, str) and isinstance(f_val, str):
+                new_fields[f_key] = f_val
+        if meta["shape"] == "single":
+            scalar_val = parts.readings.scalar(new_values)
+            new_fields["value"] = parts.charts.fmt(scalar_val)
+            if "unit" in new_values:
+                new_fields["unit"] = str(new_values.get("unit") or "")
+        if new_fields.get("delta", "").strip() and "delta" not in extra_fields:
+            def goal(vals):
+                return f"목표 {vals['target']}{vals.get('unit') or ''}" if vals.get("target") is not None else ""
+            if fields["delta"] == goal(old_values):
+                new_fields["delta"] = goal(new_values)
+            else:
+                basis = old_values.get("delta_basis") or parts.comparison_basis(old_values)
+                new_values.pop("delta_basis", None)
+                if parts.comparison_basis(new_values) != basis:
+                    new_values["delta_basis"] = basis
+        elif "delta" in extra_fields:
+            new_values.pop("delta_basis", None)
+        old_unit = str(old_values.get("unit") or "")
+        new_unit = str(new_values.get("unit") or "")
+        if "asof" in new_fields and old_unit and new_unit and old_unit != new_unit:
+            new_fields["asof"] = new_fields["asof"].replace(f"단위 {old_unit}", f"단위 {new_unit}")
+        old_asof = str(old_values.get("asof") or "")
+        new_asof = str(new_values.get("asof") or "")
+        if "asof" in new_fields and old_asof and new_asof and old_asof != new_asof:
+            new_fields["asof"] = new_fields["asof"].replace(old_asof, new_asof)
+        if data_changed and not old_values.get("fake") and isinstance(old_values.get("source"), dict):
+            new_values["source"] = old_values["source"]
+            new_values["fake"] = False
+            new_values["user_modified"] = True
+            asof_text = new_fields.get("asof", "")
+            if "공개 자료 기반 · 사용자 수정" not in asof_text:
+                if "공개 자료 · " in asof_text:
+                    new_fields["asof"] = asof_text.replace("공개 자료 · ", "공개 자료 기반 · 사용자 수정 · ", 1)
+                elif "공개 자료" in asof_text:
+                    new_fields["asof"] = asof_text.replace("공개 자료", "공개 자료 기반 · 사용자 수정", 1)
+                else:
+                    src_name = str(old_values["source"].get("name") or "")
+                    prefix = f"공개 자료 기반 · 사용자 수정 · {src_name}" if src_name else "공개 자료 기반 · 사용자 수정"
+                    new_fields["asof"] = f"{prefix} · {asof_text}".strip(" ·")
+        children = doc.descendants(node)
+        fragment = parts.render(
+            meta["kind"], variant, part_id=node.id, name=node.name,
+            slot=node.attrs["data-slot"], style=node.attrs.get("style", ""),
+            fields=new_fields, values=new_values
+        ).replace("\n", newline)
+        if node.attrs.get("data-user-choice") == "true":
+            root = Document(fragment).parts[target]
+            fragment = with_attrs(fragment[:root.body], {"data-user-choice": "true"}) + fragment[root.body:]
+        if children:
+            outer = [part for part in children if not any(
+                other.start < part.start < other.end for other in children)]
+            rendered = Document(fragment).parts[target]
+            if rendered.end == rendered.body:
+                raise ValueError("이 모양에는 안에 든 부품을 그대로 둘 수 없어요.")
+            fragment = splice(fragment, [(rendered.close, rendered.close,
+                                          "".join(map(doc.fragment, outer)))])
+        changes = [(node.start, node.end, fragment)]
     elif operation == "swap":
         children = doc.descendants(node)
         kind = args.get("kind")
@@ -370,14 +458,39 @@ def edit(source, operation, target, **args):
         if operation == "add":
             kind, variant = args["kind"], args["variant"]
             meta = parts.catalog()[kind]
-            values = parts.example(meta)
-            fields = {}
-            if values and any(item.attrs.get("id") == "dm-project" for item in doc.nodes):
-                from datetime import datetime
-                values.update(unit=values.get("unit") or "항목", fake=True, shape=meta["shape"],
-                              asof=datetime.now().strftime("%Y-%m-%d %H:%M"))
-                fields["asof"] = f"가짜 데이터 · 단위 {values['unit']} · 기준 {values['asof']}"
-            fragment = parts.render(kind, variant, part_id=selected, name=meta["name"],
+            data_from = args.get("data_from")
+            if data_from:
+                if data_from not in doc.parts:
+                    raise ValueError("연결할 원본 데이터를 찾을 수 없어요.")
+                src_node = doc.parts[data_from]
+                src_meta = parts.catalog()[src_node.attrs["data-part"]]
+                src_fields, src_values = parts.data(doc, src_node)
+                issue = parts.incompatibility(src_meta, meta, src_values)
+                if issue:
+                    raise ValueError(issue)
+                values = json.loads(json.dumps(src_values, ensure_ascii=False))
+                title = str(args.get("title") or src_fields.get("title") or values.get("label") or meta["name"])
+                fields = {"title": title}
+                if src_fields.get("asof"):
+                    fields["asof"] = src_fields["asof"]
+                elif values:
+                    if values.get("source") and not values.get("fake"):
+                        prefix = "공개 자료 기반 · 사용자 수정" if values.get("user_modified") else "공개 자료"
+                        origin = f"{prefix} · {values['source'].get('name', '')}".strip(" ·")
+                    else:
+                        origin = "가짜 데이터"
+                    fields["asof"] = f"{origin} · 단위 {values.get('unit') or '항목'} · 기준 {values.get('asof') or ''}".strip(" ·")
+                part_name = f"{meta['name']} · {title}"
+            else:
+                values = parts.example(meta)
+                fields = {}
+                part_name = meta["name"]
+                if values and any(item.attrs.get("id") == "dm-project" for item in doc.nodes):
+                    from datetime import datetime
+                    values.update(unit=values.get("unit") or "항목", fake=True, shape=meta["shape"],
+                                  asof=datetime.now().strftime("%Y-%m-%d %H:%M"))
+                    fields["asof"] = f"가짜 데이터 · 단위 {values['unit']} · 기준 {values['asof']}"
+            fragment = parts.render(kind, variant, part_id=selected, name=part_name,
                                     slot=node.attrs["data-slot"] + " 옆", fields=fields, values=values)
             if args.get("override") is True:
                 root = Document(fragment).parts[selected]

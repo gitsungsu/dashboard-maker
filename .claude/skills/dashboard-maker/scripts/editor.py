@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -16,12 +17,142 @@ from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+import inventory
+import layout
 import parts
 import terms
 from htmldoc import Document, IncludeChildren, atomic, digest, edit, read
 
 UI = Path(__file__).resolve().parent / "editor_ui"
 LOOPBACK_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def overlay_source():
+    render_js = read(Path(__file__).resolve().with_name("render_checks.js")).strip()
+    return ("(() => {\nconst __dmRenderChecks = " + render_js + ";\n"
+            + read(UI / "icons.js") + "\n"
+            + read(UI / "data_editor.js") + "\n"
+            + read(UI / "studio.js") + "\n"
+            + read(UI / "ideas.js") + "\n"
+            + read(UI / "overlay.js") + "\n})();")
+
+
+SAFE_EVIDENCE_OPS = frozenset({"max", "min", "latest", "delta", "count", "missing", "target_gap", "range"})
+UNSAFE_URI = re.compile(r"(?:https?|javascript|data|vbscript|file)\s*:", re.I)
+
+
+EVIDENCE_REQUIRES = frozenset({"orderedTime", "sameUnit"})
+
+
+def _clean_evidence(raw):
+    if not isinstance(raw, dict):
+        return None
+    op = raw.get("op")
+    if not isinstance(op, str) or op not in SAFE_EVIDENCE_OPS:
+        return None
+    allowed = {"op", "id", "label", "unit", "period", "rank", "value", "target"}
+    cleaned = {"op": op}
+    if "requires" in raw:
+        needs = raw["requires"]
+        if not isinstance(needs, list) or not all(isinstance(n, str) and n in EVIDENCE_REQUIRES for n in needs):
+            return None
+        cleaned["requires"] = needs
+    for key in allowed - {"op"}:
+        if key not in raw:
+            continue
+        val = raw[key]
+        if isinstance(val, bool):
+            continue
+        if isinstance(val, (int, float)):
+            cleaned[key] = val
+        elif isinstance(val, str):
+            text = val.strip()[:80]
+            if UNSAFE_URI.search(text):
+                return None
+            cleaned[key] = text
+        elif val is None:
+            cleaned[key] = None
+        else:
+            return None
+    return cleaned
+
+
+def _read_evidence(raw):
+    """Accept one record or a list, and name every record the editor cannot check."""
+    records = raw if isinstance(raw, list) else [raw]
+    kept, dropped = [], []
+    for record in records[:4]:
+        cleaned = _clean_evidence(record)
+        if cleaned:
+            kept.append(cleaned)
+        else:
+            op = record.get("op") if isinstance(record, dict) else None
+            safe = isinstance(op, str) and re.fullmatch(r"[\w-]{1,24}", op)
+            dropped.append(f"확인할 수 없는 근거 ‘{op}’" if safe else "형식을 읽을 수 없는 근거")
+    if len(records) > 4:
+        dropped.append(f"4개를 넘는 근거 {len(records) - 4}개")
+    return (kept if isinstance(raw, list) else kept[0] if kept else None), dropped
+
+
+def _clean_suggested_part(raw):
+    if raw is None:
+        return None
+    catalog = parts.catalog()
+    if isinstance(raw, str) and raw in catalog:
+        return {"kind": raw, "variant": catalog[raw]["variants"][0]["id"]}
+    if isinstance(raw, dict):
+        kind = raw.get("kind")
+        if isinstance(kind, str) and kind in catalog:
+            meta = catalog[kind]
+            variant = raw.get("variant")
+            if not isinstance(variant, str) or not any(v["id"] == variant for v in meta["variants"]):
+                variant = meta["variants"][0]["id"]
+            return {"kind": kind, "variant": variant}
+    return None
+
+
+def read_ideas(path):
+    if not path:
+        return []
+    try:
+        items = load_json(path, [])
+        if isinstance(items, list) and len(items) == 3:
+            ideas = []
+            for item in items:
+                if not (isinstance(item.get("next", ""), str) and isinstance(item.get("type", ""), str)
+                        and type(item.get("width", 1)) is int):
+                    continue
+                entry = {
+                    "name": item["name"].strip()[:28],
+                    "why": item["why"].strip()[:150],
+                    "first": item["first"].strip()[:120],
+                    "width": item.get("width"),
+                    "type": item.get("type", "")[:30],
+                    "next": item.get("next", "")[:120],
+                }
+                if isinstance(item.get("question"), str) and item["question"].strip():
+                    q_text = item["question"].strip()[:120]
+                    if not UNSAFE_URI.search(q_text):
+                        entry["question"] = q_text
+                if isinstance(item.get("limit"), str) and item["limit"].strip():
+                    l_text = item["limit"].strip()[:200]
+                    if not UNSAFE_URI.search(l_text):
+                        entry["limit"] = l_text
+                suggested = _clean_suggested_part(item.get("suggestedPart"))
+                if suggested:
+                    entry["suggestedPart"] = suggested
+                if item.get("evidence"):
+                    ev, dropped = _read_evidence(item["evidence"])
+                    if ev:
+                        entry["evidence"] = ev
+                    if dropped:
+                        entry["dropped"] = dropped
+                ideas.append(entry)
+            if len(ideas) == 3:
+                return ideas
+    except (OSError, ValueError, TypeError, AttributeError, KeyError):
+        pass
+    return []
 
 
 def state_dir(draft):
@@ -86,7 +217,8 @@ class Editor:
         self.lock = threading.RLock()
         source = read(draft)
         Document(source)
-        self.state = load_json(self.journal, {"snapshots": [source], "index": 0, "external": 0})
+        self.state = load_json(self.journal, {"snapshots": [source], "labels": ["처음 상태"],
+                                              "index": 0, "external": 0})
         pending = self.state.get("pending")
         if pending and source == pending["snapshots"][pending["index"]]:
             self.state = pending
@@ -94,6 +226,32 @@ class Editor:
             self.state.pop("pending", None)
         self.refresh(source)
         save_json(self.journal, self.state)
+
+    def _labels(self):
+        snapshots = self.state["snapshots"]
+        raw = self.state.get("labels")
+        if isinstance(raw, list) and len(raw) == len(snapshots):
+            return list(raw)
+        return ["처음 상태"] + [f"편집 {i}" for i in range(1, len(snapshots))]
+
+    @staticmethod
+    def _action_label(action, result):
+        name = result.get("name", "") if isinstance(result, dict) else ""
+        mapping = {
+            "set_field": f"글자 수정 · {name}",
+            "set_style": f"크기·색 · {name}",
+            "set_data": f"데이터 수정 · {name}",
+            "swap": f"모양 변경 · {name}",
+            "move": f"위치 이동 · {name}",
+            "add": f"부품 추가 · {name}",
+            "duplicate": f"부품 복제 · {name}",
+            "remove": f"부품 빼기 · {name}",
+            "layout": "추천 배치 적용",
+            "theme": f"테마 · {name}",
+            "batch": f"다중 편집 · {name}",
+            "autofix": f"품질 자동 보정 · {name}",
+        }
+        return mapping.get(action, f"편집 · {name}" if name else action)
 
     @property
     def source(self):
@@ -103,7 +261,8 @@ class Editor:
         source = read(self.draft) if source is None else source
         if digest(source) == digest(self.source):
             return False
-        self.state = {"snapshots": [source], "index": 0, "external": self.state["external"] + 1}
+        self.state = {"snapshots": [source], "labels": ["외부 변경 반영"],
+                      "index": 0, "external": self.state["external"] + 1}
         save_json(self.journal, self.state)
         return True
 
@@ -122,6 +281,23 @@ class Editor:
             stream.write(json.dumps({"time": time.time(), "action": action,
                                      "hash": digest(source), **detail}, ensure_ascii=False) + "\n")
 
+    def _sync_payload(self):
+        doc = Document(self.source)
+        labels = self._labels()
+        return {
+            "version": digest(self.source),
+            "html": self.source,
+            "layout": layout.describe(doc),
+            "inventory": inventory.inventory(doc),
+            "theme": layout.theme_info(doc),
+            "external": self.state["external"],
+            "index": self.state["index"],
+            "undo": self.state["index"] > 0,
+            "redo": self.state["index"] < len(self.state["snapshots"]) - 1,
+            "history": [{"index": i, "label": label, "current": i == self.state["index"]}
+                        for i, label in enumerate(labels)],
+        }
+
     def api(self, action, data):
         if action in {"ping", "stop"}:
             return {}
@@ -129,10 +305,84 @@ class Editor:
             self.refresh()
             version = digest(self.source)
             state = {"version": version, "external": self.state["external"],
+                     "index": self.state["index"],
                      "undo": self.state["index"] > 0,
                      "redo": self.state["index"] < len(self.state["snapshots"]) - 1}
             if action == "state":
-                return {**state, "notes": notes_at(self.folder)}
+                labels = self._labels()
+                return {**state, "notes": notes_at(self.folder),
+                        "history": [{"index": i, "label": label, "current": i == self.state["index"]}
+                                    for i, label in enumerate(labels)]}
+            if action == "sync":
+                return self._sync_payload()
+            if action == "library":
+                catalog = parts.catalog()
+                items = {}
+                for kind_id, meta in catalog.items():
+                    items[kind_id] = {
+                        "kind": kind_id,
+                        "name": meta["name"],
+                        "en": meta.get("en", ""),
+                        "category": meta.get("category", "frame"),
+                        "shape": meta.get("shape", "none"),
+                        "variants": parts.previews(meta),
+                    }
+                doc_lib = Document(self.source)
+                inv_lib = inventory.inventory(doc_lib)
+                datasets = []
+                seen_ds = set()
+                for pid, node in doc_lib.parts.items():
+                    src_meta = catalog.get(node.attrs.get("data-part"))
+                    if not src_meta or src_meta["shape"] == "none":
+                        continue
+                    try:
+                        flds, vals = parts.data(doc_lib, node)
+                    except (TypeError, ValueError, AttributeError):
+                        continue
+                    ds_key = str(vals.get("item") or pid)
+                    if ds_key in seen_ds:
+                        continue
+                    seen_ds.add(ds_key)
+                    compatible = [
+                        k for k, target_meta in catalog.items()
+                        if target_meta["shape"] == src_meta["shape"]
+                        and not parts.incompatibility(src_meta, target_meta, vals)
+                    ]
+                    p_inv = inv_lib.get(pid, {})
+                    datasets.append({
+                        "id": pid,
+                        "key": ds_key,
+                        "title": flds.get("title") or vals.get("label") or node.name,
+                        "shape": src_meta["shape"],
+                        "kind": src_meta["kind"],
+                        "unit": str(vals.get("unit") or ""),
+                        "summary": p_inv.get("summary", ""),
+                        "sample": bool(vals.get("fake") or "가짜 데이터" in flds.get("asof", "")),
+                        "source": vals["source"].get("name") if isinstance(vals.get("source"), dict) else None,
+                        "user_modified": bool(vals.get("user_modified")),
+                        "compatible_kinds": compatible,
+                    })
+                return {"categories": parts.CATEGORIES, "catalog": items, "datasets": datasets}
+            if action == "audit":
+                import check
+                findings = check.static(self.source)
+                return {"findings": findings,
+                        "fix": sum(f["level"] == "고쳐야 함" for f in findings),
+                        "warn": sum(f["level"] != "고쳐야 함" for f in findings)}
+            if action == "spec":
+                import spec
+                report = spec.collect(self.draft, self.source)
+                base_parts = set(Document(self.state["snapshots"][0]).parts)
+                cur_parts = set(Document(self.source).parts)
+                return {"markdown": spec.markdown(report),
+                        "diff": {"steps": self.state["index"],
+                                 "added": len(cur_parts - base_parts),
+                                 "removed": len(base_parts - cur_parts)},
+                        "summary": {"name": report["name"], "parts": len(report["parts"]),
+                                    "columns": report["grid"]["columns"],
+                                    "layout": report["design"]["layout"],
+                                    "mood": report["design"]["mood"],
+                                    "density": report["design"]["density"]}}
             doc = Document(self.source)
             if action == "catalog":
                 return parts.catalog()
@@ -168,6 +418,7 @@ class Editor:
                 siblings = [p.id for p in doc.parts.values() if p.parent is node.parent]
                 return {"name": node.name, "slot": node.attrs["data-slot"], "kind": kind["name"],
                         "variant": node.attrs["data-variant"], "fields": actual,
+                        "values": values, "shape": kind["shape"],
                         "kindID": kind["kind"], "word": terms.card_label(kind), "cross": choices,
                         "style": node.attrs.get("style", ""), "siblings": siblings,
                         "children": [part.name for part in doc.descendants(node)],
@@ -190,12 +441,53 @@ class Editor:
                 if not 0 <= index < len(snapshots):
                     raise ValueError("되돌릴 작업이 없어요." if action == "undo" else "다시 할 작업이 없어요.")
                 self.commit({**self.state, "index": index}, action, {})
-                return {"version": digest(self.source)}
-            source, result = edit(self.source, action, data["id"], **data.get("args", {}))
+                return {"version": digest(self.source), "sync": self._sync_payload()}
+            if action == "jump":
+                index = data.get("index")
+                if type(index) is not int or not 0 <= index < len(snapshots):
+                    raise ValueError("이동할 편집 이력을 찾을 수 없어요.")
+                if index != current:
+                    self.commit({**self.state, "index": index}, "jump", {"index": index})
+                return {"version": digest(self.source), "index": index, "label": self._labels()[index],
+                        "sync": self._sync_payload()}
+            if action == "autofix":
+                source, fixed_count, summary = layout.autofix(self.source)
+                if fixed_count == 0:
+                    return {"fixed": 0, "summary": [], "version": digest(self.source), "sync": self._sync_payload()}
+                result = {"name": f"{fixed_count}건", "selected": None, "fixed": fixed_count, "summary": summary}
+                labels = self._labels()[:current + 1] + [self._action_label("autofix", result)]
+                self.commit({**self.state, "index": current + 1, "labels": labels,
+                             "snapshots": snapshots[:current + 1] + [source]}, "autofix", result)
+                return {**result, "version": digest(self.source), "sync": self._sync_payload()}
+            if action in {"layout-preview", "layout"}:
+                hypothesis = data.get("hypothesis") if action == "layout-preview" else None
+                source, applied_swaps = layout.apply_plan(
+                    doc, data["plan"], swaps=data.get("swaps"), hypothesis=hypothesis
+                )
+                if action == "layout-preview":
+                    return {
+                        "html": source,
+                        "swaps": applied_swaps,
+                        "inventory": inventory.inventory(Document(source)),
+                    }
+                result = {
+                    "name": "추천 배치·부품 변경" if applied_swaps else "추천 배치",
+                    "selected": None,
+                    "swaps": applied_swaps,
+                }
+            elif action == "theme":
+                source, label = layout.restyle(doc, data.get("mood"), data.get("density"))
+                result = {"name": label, "selected": None}
+            elif action == "batch":
+                source, result = layout.batch_edit(self.source, data.get("op"), data.get("ids"), **data.get("args", {}))
+            else:
+                source, result = edit(self.source, action, data["id"], **data.get("args", {}))
             if source != self.source:
+                labels = self._labels()[:current + 1] + [self._action_label(action, result)]
                 self.commit({**self.state, "index": current + 1,
+                             "labels": labels,
                              "snapshots": snapshots[:current + 1] + [source]}, action, result)
-            return {**result, "version": digest(self.source)}
+            return {**result, "version": digest(self.source), "sync": self._sync_payload()}
 
 
 def safe_path(base, relative):
@@ -261,7 +553,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json(403, {"error": "편집기 주소를 다시 열어 주세요."})
                     return
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 256_000:
+                if not 0 < size <= 512_000:
                     raise ValueError("보낼 내용이 너무 길거나 비어 있어요.")
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("보낸 내용을 읽을 수 없어요.")
@@ -274,9 +566,13 @@ class Handler(BaseHTTPRequestHandler):
                 with server.editor.lock:
                     server.editor.refresh()
                     source = server.editor.source
+                doc = Document(source)
                 injection = (
                     f'<script id="dm-editor-config" type="application/json">'
                     + json.dumps({"mode": "draft", "token": server.token, "version": digest(source),
+                                  "layout": layout.describe(doc), "inventory": inventory.inventory(doc),
+                                  "theme": layout.theme_info(doc),
+                                  "ideas": read_ideas(server.editor.draft.with_suffix(".ideas.json")),
                                   "css": read(UI / "overlay.css"),
                                   "partsCSS": read(parts.ASSETS / "parts.css")}).replace("<", "\\u003c")
                     + '</script><script src="/ui/overlay.js" defer></script>'
@@ -284,7 +580,7 @@ class Handler(BaseHTTPRequestHandler):
                 # Appending avoids matching closing-tag text in a script or comment.
                 self.send_body(200, source + injection, "text/html")
             elif route == "/ui/overlay.js":
-                self.send_body(200, read(safe_path(UI, "overlay.js")), "text/javascript")
+                self.send_body(200, overlay_source(), "text/javascript")
             else:
                 self.json(404, {"error": "이 파일을 찾을 수 없어요."})
         except IncludeChildren as error:

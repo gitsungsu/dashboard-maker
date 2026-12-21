@@ -1,0 +1,666 @@
+{
+  "name": "한국과 세계의 기대수명",
+  "purpose": "한국의 기대수명 변화와 다른 나라의 분포를 비교합니다.",
+  "viewer": "인구 연구자",
+  "screen": "PC와 모바일",
+  "data": {
+    "main": {
+      "name": "2005년 한국 기대수명",
+      "unit": "세",
+      "shape": "single",
+      "sample": {
+        "value": 78.78
+      },
+      "asof": "1955~2005년",
+      "target": null,
+      "source": {
+        "name": "Gapminder",
+        "url": "https://vega.github.io/vega-datasets/datasets/gapminder/",
+        "license": "CC BY 4.0",
+        "method": "Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다."
+      }
+    },
+    "second": {
+      "name": "1955년 대비 증가",
+      "unit": "년",
+      "shape": "single",
+      "sample": {
+        "value": 22.88
+      },
+      "asof": "1955~2005년",
+      "target": null,
+      "source": {
+        "name": "Gapminder",
+        "url": "https://vega.github.io/vega-datasets/datasets/gapminder/",
+        "license": "CC BY 4.0",
+        "method": "Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다."
+      }
+    },
+    "feature": {
+      "name": "한국 기대수명",
+      "unit": "세",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "1955",
+            "value": 55.9
+          },
+          {
+            "label": "1960",
+            "value": 59.11
+          },
+          {
+            "label": "1965",
+            "value": 61.36
+          },
+          {
+            "label": "1970",
+            "value": 63.57
+          },
+          {
+            "label": "1975",
+            "value": 65.73
+          },
+          {
+            "label": "1980",
+            "value": 67.33
+          },
+          {
+            "label": "1985",
+            "value": 69.87
+          },
+          {
+            "label": "1990",
+            "value": 72.13
+          },
+          {
+            "label": "1995",
+            "value": 74.34
+          },
+          {
+            "label": "2000",
+            "value": 76.34
+          },
+          {
+            "label": "2005",
+            "value": 78.78
+          }
+        ]
+      },
+      "asof": "1955~2005년",
+      "target": null,
+      "source": {
+        "name": "Gapminder",
+        "url": "https://vega.github.io/vega-datasets/datasets/gapminder/",
+        "license": "CC BY 4.0",
+        "method": "Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다."
+      }
+    },
+    "comparison": {
+      "name": "2005년 6개국 기대수명",
+      "unit": "세",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "중국",
+            "value": 72.98
+          },
+          {
+            "label": "프랑스",
+            "value": 80.56
+          },
+          {
+            "label": "인도",
+            "value": 65.39
+          },
+          {
+            "label": "일본",
+            "value": 82.5
+          },
+          {
+            "label": "한국",
+            "value": 78.78
+          },
+          {
+            "label": "미국",
+            "value": 77.73
+          }
+        ]
+      },
+      "asof": "1955~2005년",
+      "target": null,
+      "source": {
+        "name": "Gapminder",
+        "url": "https://vega.github.io/vega-datasets/datasets/gapminder/",
+        "license": "CC BY 4.0",
+        "method": "Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다."
+      }
+    },
+    "extra": {
+      "name": "2005년 출산율과 기대수명",
+      "unit": "세",
+      "shape": "points",
+      "sample": {
+        "x_unit": "명",
+        "points": [
+          {
+            "x": 6.91,
+            "y": 57.63
+          },
+          {
+            "x": 2.43,
+            "y": 75.28
+          },
+          {
+            "x": 1.84,
+            "y": 81.24
+          },
+          {
+            "x": 1.41,
+            "y": 79.75
+          },
+          {
+            "x": 2.05,
+            "y": 73.18
+          },
+          {
+            "x": 2.81,
+            "y": 67.44
+          },
+          {
+            "x": 1.79,
+            "y": 75.24
+          },
+          {
+            "x": 1.76,
+            "y": 79.32
+          },
+          {
+            "x": 3.56,
+            "y": 68.97
+          },
+          {
+            "x": 1.97,
+            "y": 72.81
+          },
+          {
+            "x": 1.54,
+            "y": 80.43
+          },
+          {
+            "x": 1.8,
+            "y": 77.89
+          },
+          {
+            "x": 1.62,
+            "y": 72.98
+          },
+          {
+            "x": 2.26,
+            "y": 76.52
+          },
+          {
+            "x": 2.04,
+            "y": 79.44
+          },
+          {
+            "x": 1.5,
+            "y": 75.57
+          },
+          {
+            "x": 1.47,
+            "y": 77.68
+          },
+          {
+            "x": 2.61,
+            "y": 72.56
+          },
+          {
+            "x": 2.8,
+            "y": 73.61
+          },
+          {
+            "x": 3.15,
+            "y": 68.78
+          },
+          {
+            "x": 2.46,
+            "y": 73.58
+          },
+          {
+            "x": 1.8,
+            "y": 79.32
+          },
+          {
+            "x": 1.92,
+            "y": 80.56
+          },
+          {
+            "x": 1.61,
+            "y": 71.05
+          },
+          {
+            "x": 1.34,
+            "y": 79.64
+          },
+          {
+            "x": 1.35,
+            "y": 79.43
+          },
+          {
+            "x": 2.34,
+            "y": 72.38
+          },
+          {
+            "x": 3.83,
+            "y": 59.05
+          },
+          {
+            "x": 0.96,
+            "y": 81.77
+          },
+          {
+            "x": 2.05,
+            "y": 81.61
+          },
+          {
+            "x": 2.96,
+            "y": 65.39
+          },
+          {
+            "x": 2.43,
+            "y": 68.26
+          },
+          {
+            "x": 1.78,
+            "y": 73.55
+          },
+          {
+            "x": 4.48,
+            "y": 67.68
+          },
+          {
+            "x": 1.87,
+            "y": 79.1
+          },
+          {
+            "x": 2.84,
+            "y": 80.27
+          },
+          {
+            "x": 1.34,
+            "y": 80.99
+          },
+          {
+            "x": 2.06,
+            "y": 77.42
+          },
+          {
+            "x": 1.27,
+            "y": 82.5
+          },
+          {
+            "x": 4.78,
+            "y": 56.51
+          },
+          {
+            "x": 2.2,
+            "y": 75.44
+          },
+          {
+            "x": 2.5,
+            "y": 75.01
+          },
+          {
+            "x": 1.71,
+            "y": 79.63
+          },
+          {
+            "x": 1.96,
+            "y": 79.8
+          },
+          {
+            "x": 6.07,
+            "y": 56.63
+          },
+          {
+            "x": 1.96,
+            "y": 70.01
+          },
+          {
+            "x": 1.84,
+            "y": 80.37
+          },
+          {
+            "x": 4.64,
+            "y": 61.05
+          },
+          {
+            "x": 2.69,
+            "y": 77.16
+          },
+          {
+            "x": 3.49,
+            "y": 70.31
+          },
+          {
+            "x": 1.24,
+            "y": 75.19
+          },
+          {
+            "x": 1.41,
+            "y": 78.75
+          },
+          {
+            "x": 5.44,
+            "y": 58.22
+          },
+          {
+            "x": 3.24,
+            "y": 71.16
+          },
+          {
+            "x": 2.51,
+            "y": 52.1
+          },
+          {
+            "x": 1.1,
+            "y": 78.78
+          },
+          {
+            "x": 1.33,
+            "y": 80.58
+          },
+          {
+            "x": 1.42,
+            "y": 81.69
+          },
+          {
+            "x": 2.22,
+            "y": 76.81
+          },
+          {
+            "x": 1.76,
+            "y": 79.33
+          },
+          {
+            "x": 2.06,
+            "y": 77.73
+          },
+          {
+            "x": 2.63,
+            "y": 75.01
+          }
+        ]
+      },
+      "asof": "1955~2005년",
+      "target": null,
+      "source": {
+        "name": "Gapminder",
+        "url": "https://vega.github.io/vega-datasets/datasets/gapminder/",
+        "license": "CC BY 4.0",
+        "method": "Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다."
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "핵심 지표",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "2005년 한국 기대수명부터 확인합니다.",
+      "good": "2005년 한국 기대수명 요약",
+      "tradeoff": "세부 항목은 아래에서 확인합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "한국과 세계의 기대수명"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "2005년 한국 기대수명 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "inline",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "1955년 대비 증가 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "한국 기대수명 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "2005년 6개국 기대수명 · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "scatter",
+          "variant": "scatter-points",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "2005년 출산율과 기대수명 · 두 숫자가 함께 움직이는지 살필 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "변화 추적",
+      "layout": "wall",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "한국 기대수명부터 확인합니다.",
+      "good": "한국 기대수명 확인",
+      "tradeoff": "수치 대조에는 표가 더 편리합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "한국과 세계의 기대수명"
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "한국 기대수명 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "scatter",
+          "variant": "scatter-points",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "2005년 출산율과 기대수명 · 두 숫자가 함께 움직이는지 살필 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "rank-list",
+          "variant": "rank-reading",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "comparison",
+          "reason": "2005년 6개국 기대수명 · 앞선 항목의 값을 빠르게 비교할 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "main",
+          "reason": "2005년 한국 기대수명 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "second",
+          "reason": "1955년 대비 증가 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "항목 비교",
+      "layout": "table",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "2005년 6개국 기대수명부터 확인합니다.",
+      "good": "2005년 6개국 기대수명 대조",
+      "tradeoff": "전체 추이는 아래로 내려가야 보입니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "한국과 세계의 기대수명"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "2005년 6개국 기대수명 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "main",
+          "reason": "2005년 한국 기대수명 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "second",
+          "reason": "1955년 대비 증가 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "scatter",
+          "variant": "scatter-points",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "2005년 출산율과 기대수명 · 두 숫자가 함께 움직이는지 살필 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "feature",
+          "reason": "한국 기대수명 · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "한국의 기대수명 변화와 다른 나라의 분포를 비교합니다.",
+    "character": "간결하고 차분한 보고 화면",
+    "world": "한국과 세계의 기대수명",
+    "moments": "2005년 한국 기대수명 · 한국 기대수명",
+    "signature": "같은 단위의 값은 같은 축에 정렬"
+  }
+}

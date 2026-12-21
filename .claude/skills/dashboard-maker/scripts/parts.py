@@ -8,7 +8,7 @@ from pathlib import Path
 
 import part_charts as charts
 import part_data as readings
-from htmldoc import atomic, read
+from htmldoc import atomic, digest, read
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets" / "parts"
 TOKEN = re.compile(r"\{\{([\w:-]+)\}\}")
@@ -40,8 +40,13 @@ def rows(values, mode):
     entries = charts.series(values)
     if mode in {"rank-number", "rank-reading"}:
         entries.sort(key=lambda item: (item[1] is None, -(item[1] or 0)))
+    start = 0
+    if mode in {"table", "table-numbered"} and len(entries) > 12:
+        import inventory
+        if inventory.analyze_time_labels([label for label, _ in entries])["status"] == "valid":
+            start = len(entries) - 12
     result = []
-    for index, (label, value) in enumerate(entries[:12], 1):
+    for index, (label, value) in enumerate(entries[start:start + 12], start + 1):
         if mode == "list":
             item = full[index-1]
             raw = item.get("value") if isinstance(item, dict) else item
@@ -62,7 +67,8 @@ def rows(values, mode):
     if mode in {"table", "table-numbered"}:
         columns = 3 if mode == "table-numbered" else 2
         if len(entries) > len(result):
-            result.append(f'<tr><td colspan="{columns}">12개 표시 · 나머지 {len(entries)-12}개 생략</td></tr>')
+            note = "최근 12개 표시 · 이전" if start else "12개 표시 · 나머지"
+            result.append(f'<tr><td colspan="{columns}">{note} {len(entries)-12}개 생략</td></tr>')
         return "".join(result) or f'<tr><td colspan="{columns}">표시할 값이 없어요.</td></tr>'
     if not result:
         return charts.EMPTY
@@ -137,6 +143,19 @@ def data(doc, node):
     fields.update({key: "".join(FieldText(doc.source[item.body:item.close]).fragments)
                    for key, item in doc.own_fields(node).items()})
     return fields, json.loads(node.attrs.get("data-values", "{}"))
+
+
+def payload(shape, values, keys=("value", "series", "rows", "matrix", "points", "events", "target", "limits", "unit")):
+    """Canonical text of the stored measurements, ignoring labels and provenance."""
+    kept = {key: values[key] for key in keys if key in values}
+    if shape == "single" and "value" in keys:
+        kept["value"] = readings.scalar(values)
+    return json.dumps(kept, ensure_ascii=False, sort_keys=True)
+
+
+def comparison_basis(values):
+    """Identify the numbers that a handwritten comparison such as '직전보다 +2%' was written for."""
+    return digest(payload("single", values, ("value", "series", "target", "unit")))[:12]
 
 
 def incompatibility(source, target, values):

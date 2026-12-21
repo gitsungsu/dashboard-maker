@@ -1,0 +1,445 @@
+{
+  "name": "미국 산업별 실업률",
+  "purpose": "산업별 실업률은 전년 같은 달과 얼마나 달라졌나요?",
+  "viewer": "노동시장 분석가",
+  "screen": "PC와 모바일",
+  "data": {
+    "main": {
+      "name": "12월 제조업",
+      "unit": "%",
+      "shape": "single",
+      "sample": {
+        "value": 11.9
+      },
+      "asof": "2009년",
+      "target": null,
+      "source": {
+        "name": "미국 BLS · CPS",
+        "url": "https://vega.github.io/vega-datasets/datasets/unemployment_across_industries/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 CPS의 6개 산업을 골라 2009년 12월과 2008년 12월의 실업률 차이를 퍼센트포인트로 계산했습니다."
+      }
+    },
+    "second": {
+      "name": "12월 건설업",
+      "unit": "%",
+      "shape": "single",
+      "sample": {
+        "value": 22.7
+      },
+      "asof": "2009년",
+      "target": null,
+      "source": {
+        "name": "미국 BLS · CPS",
+        "url": "https://vega.github.io/vega-datasets/datasets/unemployment_across_industries/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 CPS의 6개 산업을 골라 2009년 12월과 2008년 12월의 실업률 차이를 퍼센트포인트로 계산했습니다."
+      }
+    },
+    "feature": {
+      "name": "월별 제조업 실업률",
+      "unit": "%",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "1월",
+            "value": 10.9
+          },
+          {
+            "label": "2월",
+            "value": 11.5
+          },
+          {
+            "label": "3월",
+            "value": 12.2
+          },
+          {
+            "label": "4월",
+            "value": 12.4
+          },
+          {
+            "label": "5월",
+            "value": 12.6
+          },
+          {
+            "label": "6월",
+            "value": 12.6
+          },
+          {
+            "label": "7월",
+            "value": 12.4
+          },
+          {
+            "label": "8월",
+            "value": 11.8
+          },
+          {
+            "label": "9월",
+            "value": 11.9
+          },
+          {
+            "label": "10월",
+            "value": 12.2
+          },
+          {
+            "label": "11월",
+            "value": 12.5
+          },
+          {
+            "label": "12월",
+            "value": 11.9
+          }
+        ]
+      },
+      "asof": "2009년",
+      "target": null,
+      "source": {
+        "name": "미국 BLS · CPS",
+        "url": "https://vega.github.io/vega-datasets/datasets/unemployment_across_industries/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 CPS의 6개 산업을 골라 2009년 12월과 2008년 12월의 실업률 차이를 퍼센트포인트로 계산했습니다."
+      }
+    },
+    "comparison": {
+      "name": "12월 산업별 실업률",
+      "unit": "%",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "정부",
+            "value": 3.6
+          },
+          {
+            "label": "건설",
+            "value": 22.7
+          },
+          {
+            "label": "제조",
+            "value": 11.9
+          },
+          {
+            "label": "정보",
+            "value": 8.5
+          },
+          {
+            "label": "금융",
+            "value": 7.2
+          },
+          {
+            "label": "농업",
+            "value": 19.7
+          }
+        ]
+      },
+      "asof": "2009년",
+      "target": null,
+      "source": {
+        "name": "미국 BLS · CPS",
+        "url": "https://vega.github.io/vega-datasets/datasets/unemployment_across_industries/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 CPS의 6개 산업을 골라 2009년 12월과 2008년 12월의 실업률 차이를 퍼센트포인트로 계산했습니다."
+      }
+    },
+    "extra": {
+      "name": "전년 12월 대비 증감",
+      "unit": "%p",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "정부",
+            "value": 1.3
+          },
+          {
+            "label": "건설",
+            "value": 7.4
+          },
+          {
+            "label": "제조",
+            "value": 3.6
+          },
+          {
+            "label": "정보",
+            "value": 1.6
+          },
+          {
+            "label": "금융",
+            "value": 1.6
+          },
+          {
+            "label": "농업",
+            "value": 2.7
+          }
+        ]
+      },
+      "asof": "2009년",
+      "target": null,
+      "source": {
+        "name": "미국 BLS · CPS",
+        "url": "https://vega.github.io/vega-datasets/datasets/unemployment_across_industries/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 CPS의 6개 산업을 골라 2009년 12월과 2008년 12월의 실업률 차이를 퍼센트포인트로 계산했습니다."
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "핵심 지표",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "12월 제조업부터 확인합니다.",
+      "good": "12월 제조업 요약",
+      "tradeoff": "세부 항목은 아래에서 확인합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "미국 산업별 실업률"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "12월 제조업 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "inline",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "12월 건설업 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "월별 제조업 실업률 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "12월 산업별 실업률 · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "table",
+          "variant": "plain",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "전년 12월 대비 증감 · 이름을 읽고 같은 줄 오른쪽에서 값을 찾을 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "변화 추적",
+      "layout": "focus",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "월별 제조업 실업률부터 확인합니다.",
+      "good": "월별 제조업 실업률 확인",
+      "tradeoff": "수치 대조에는 표가 더 편리합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "미국 산업별 실업률"
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "월별 제조업 실업률 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "12월 제조업 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "rank-list",
+          "variant": "rank-reading",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "comparison",
+          "reason": "12월 산업별 실업률 · 앞선 항목의 값을 빠르게 비교할 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "12월 건설업 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "bar-rank",
+          "variant": "rank-dot",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "전년 12월 대비 증감 · 항목이 많을 때 끝점으로 값의 위치를 읽어요."
+        }
+      ]
+    },
+    {
+      "name": "항목 비교",
+      "layout": "issues",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "12월 산업별 실업률부터 확인합니다.",
+      "good": "12월 산업별 실업률 대조",
+      "tradeoff": "전체 추이는 아래로 내려가야 보입니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "미국 산업별 실업률"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "12월 산업별 실업률 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "12월 제조업 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "rank-list",
+          "variant": "rank-number",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "전년 12월 대비 증감 · 몇 위인지 번호부터 읽을 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "12월 건설업 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "feature",
+          "reason": "월별 제조업 실업률 · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "산업별 실업률은 전년 같은 달과 얼마나 달라졌나요?",
+    "character": "간결하고 차분한 보고 화면",
+    "world": "미국 산업별 실업률",
+    "moments": "12월 제조업 · 월별 제조업 실업률",
+    "signature": "같은 단위의 값은 같은 축에 정렬"
+  }
+}

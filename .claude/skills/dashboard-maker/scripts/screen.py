@@ -8,8 +8,9 @@ import uuid
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+import inventory
 import parts
-from editor import UI, load_json, notes_at, save_json, save_note
+from editor import UI, load_json, notes_at, overlay_source, read_ideas, save_json, save_note
 from htmldoc import read
 
 MASK = "input,textarea,select,[contenteditable],[role=textbox]"
@@ -90,7 +91,7 @@ def capture(page, data, folder, request, preview):
     return {"element": str(element), "viewport": str(viewport)}
 
 
-def launch(target, *, source=None, out=None, headless=False):
+def launch(target, *, source=None, out=None, headless=False, ideas=None):
     from playwright.sync_api import sync_playwright
 
     target = str(target)
@@ -124,6 +125,8 @@ def launch(target, *, source=None, out=None, headless=False):
         playwright.stop()
         raise
 
+    observed = []
+
     def action(binding, name, data):
         page = binding["page"]
         url = page.url
@@ -131,6 +134,10 @@ def launch(target, *, source=None, out=None, headless=False):
             return {"error": "처음 연 화면에서 편집기를 사용해 주세요."}
         try:
             catalog = parts.catalog()
+            if name == "inventory":
+                profiles = [inventory.visible(item, catalog) for item in data["items"][:36]]
+                observed[:] = profiles
+                return profiles
             if name == "catalog":
                 return catalog
             if name in {"render", "variants"}:
@@ -179,10 +186,11 @@ def launch(target, *, source=None, out=None, headless=False):
                                       "source": str(Path(source).resolve()) if source else None,
                                       "request": request, "preview": preview, "screenshots": captures})
             return {**note, "preview": display_preview(preview, note["name"], note["slot"])}
-        except (ValueError, TypeError, KeyError, StopIteration, OSError) as error:
+        except (ValueError, TypeError, KeyError, AttributeError, StopIteration, OSError) as error:
             return {"error": str(error) if isinstance(error, ValueError) else "메모를 저장하지 못했어요."}
 
-    config = {"mode": "screen", "css": read(UI / "overlay.css"), "partsCSS": read(parts.ASSETS / "parts.css")}
+    config = {"mode": "screen", "ideas": read_ideas(ideas), "css": read(UI / "overlay.css"),
+              "partsCSS": read(parts.ASSETS / "parts.css")}
     if file:
         context.route(re.compile(r"^https?://"), lambda route: route.abort())
     context.expose_binding("__dmAction", action)
@@ -200,7 +208,7 @@ def launch(target, *, source=None, out=None, headless=False):
   else boot();
 })();
 """ % (json.dumps(address), json.dumps(config, ensure_ascii=False), read(UI / "react_source.js"),
-       read(UI / "overlay.js")))
+       overlay_source()))
     page = context.pages[0] if context.pages else context.new_page()
     try:
         page.goto(address, wait_until="domcontentloaded")
@@ -208,6 +216,7 @@ def launch(target, *, source=None, out=None, headless=False):
         context.close()
         playwright.stop()
         raise
+    page._dashboard_inventory = observed
     page._dashboard_playwright = playwright
     return page
 
@@ -217,12 +226,23 @@ def main():
     parser = argparse.ArgumentParser(description="다른 화면에서 부품을 고르고 메모를 남겨요.")
     parser.add_argument("target")
     parser.add_argument("--source", type=Path)
+    parser.add_argument("--ideas", type=Path)
     parser.add_argument("--out", type=Path)
     parser.add_argument("--headless", action="store_true")
+    parser.add_argument("--inspect", action="store_true", help="보이는 데이터 요약을 출력하고 닫아요.")
     args = parser.parse_args()
-    page = launch(args.target, source=args.source, out=args.out, headless=args.headless)
-    print("브라우저에서 화면을 열었어요.", flush=True)
+    page = launch(args.target, source=args.source, out=args.out,
+                  headless=args.headless or args.inspect, ideas=args.ideas)
     try:
+        if args.inspect:
+            for _ in range(30):
+                page.wait_for_timeout(150)
+                if any(row["suggestions"] for row in page._dashboard_inventory):
+                    break
+            print(json.dumps(page._dashboard_inventory, ensure_ascii=False, indent=2))
+            page.context.close()
+            return
+        print("브라우저에서 화면을 열었어요.", flush=True)
         page.context.wait_for_event("close", timeout=0)
     except KeyboardInterrupt:
         page.context.close()

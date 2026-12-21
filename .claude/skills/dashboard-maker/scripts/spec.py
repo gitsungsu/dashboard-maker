@@ -85,6 +85,7 @@ def collect(path, source, decisions=None):
                       "data": {"name": values.get("label", fields.get("title", node.name)), "unit": values.get("unit"),
                                "shape": definition["shape"], "target": values.get("target"), "limits": values.get("limits"),
                                "asof": values.get("asof", fields.get("asof", "")), "fake": bool(values.get("fake") or "가짜 데이터" in fields.get("asof", "")),
+                               "user_modified": bool(values.get("user_modified")),
                                "sample": {key: values[key] for key in ("value", "series", "rows", "matrix", "points", "events") if key in values}},
                       "states": states, "interactions": view_behavior(doc, node),
                       "override": attrs.get("data-user-choice") == "true",
@@ -172,6 +173,11 @@ def markdown(spec):
             out += [f"- 데이터 · {data['name']} · 단위 {data['unit'] or '기록 없음'} · 형식 {shape}",
                     f"- 기준과 한계 · {data['asof'] or '기록 없음'} · 목표 {target} · 한계 {limits}",
                     f"- 예시 값{' (가짜 데이터)' if data['fake'] else ''} · {sample}"]
+            provenance = p["values"].get("source")
+            if isinstance(provenance, dict) and provenance.get("name"):
+                modified_note = " · 공개 자료 기반 · 사용자 수정" if p["data"].get("user_modified") else ""
+                out.append(f"- 출처 · {provenance['name']} · {provenance.get('license', '')} · {provenance.get('url', '')}{modified_note}")
+                out.append(f"- 집계 방식 · {provenance.get('method', '')}")
         if p["style"]:
             style = dict(rule.strip().split(":", 1) for rule in p["style"].split(";") if ":" in rule)
             labels = {"min-height": "최소 높이", "font-size": "글자 크기", "background": "부품 바탕",
@@ -226,16 +232,71 @@ def signature(source):
     return design.get("layout"), list(parts_in_order())
 
 
-def verify(spec_file, draft):
+def data_signature(source):
+    doc = Document(source)
+    records = {}
+    for node in doc.parts.values():
+        fields, values = parts.data(doc, node)
+        records[node.id] = {
+            "values": json.loads(json.dumps(values, ensure_ascii=False, sort_keys=True)),
+            "value_field": fields.get("value"),
+            "unit_field": fields.get("unit"),
+            "asof_field": fields.get("asof"),
+            "source": values.get("source"),
+            "user_modified": bool(values.get("user_modified")),
+        }
+    return records
+
+
+def verify_details(spec_file, draft):
     saved = json.loads(read(spec_file))
     rebuilt = rebuild(saved)
-    actual = signature(read(draft))
+    actual_source = read(draft)
+    actual = signature(actual_source)
     rebuilt_layout = signature(rebuilt)
     expected = [(p["id"], p["kind"], p["variant"], p["slot"], p["size"]["columns"],
                  p["size"]["rows"], p["parent"]) for p in saved["parts"]]
     sequential = [p["order"] for p in saved["parts"]] == list(range(1, len(expected) + 1))
-    return (sequential and actual == rebuilt_layout and expected == rebuilt_layout[1]
-            and saved["grid"]["columns"] == drafts.LAYOUTS[actual[0]][0])
+    layout_ok = (sequential and actual == rebuilt_layout and expected == rebuilt_layout[1]
+                 and saved["grid"]["columns"] == drafts.LAYOUTS[actual[0]][0])
+    warnings = []
+    mismatches = []
+    is_legacy = any("values" not in p for p in saved["parts"])
+    if is_legacy:
+        scope = "layout-only"
+        data_ok = True
+        warnings.append("구버전 설계서예요. 배치만 검증했고 저장 데이터 값은 비교하지 않았어요.")
+    else:
+        scope = "layout+data"
+        actual_data = data_signature(actual_source)
+        for p in saved["parts"]:
+            pid = p["id"]
+            cur = actual_data.get(pid)
+            if cur is None:
+                mismatches.append(pid)
+                continue
+            saved_vals = json.loads(json.dumps(p.get("values", {}), ensure_ascii=False, sort_keys=True))
+            if cur["values"] != saved_vals:
+                mismatches.append(pid)
+                continue
+            saved_fields = p.get("fields", {})
+            for fkey, ckey in (("value", "value_field"), ("unit", "unit_field"), ("asof", "asof_field")):
+                if fkey in saved_fields and saved_fields.get(fkey) != cur[ckey]:
+                    mismatches.append(pid)
+                    break
+        data_ok = len(mismatches) == 0
+    return {
+        "ok": layout_ok and data_ok,
+        "layout_ok": layout_ok,
+        "data_ok": data_ok,
+        "scope": scope,
+        "warnings": warnings,
+        "mismatches": mismatches,
+    }
+
+
+def verify(spec_file, draft):
+    return verify_details(spec_file, draft)["ok"]
 
 
 def main(argv=None):
@@ -252,9 +313,17 @@ def main(argv=None):
         parsed = parser.parse_args(args)
     try:
         if hasattr(parsed, "spec"):
-            ok = verify(parsed.spec, parsed.draft)
-            print("부품의 번호, 종류, 모양, 순서, 자리, 크기가 모두 같아요." if ok else "시안과 설계서의 배치가 달라요.")
-            return 0 if ok else 1
+            details = verify_details(parsed.spec, parsed.draft)
+            for msg in details["warnings"]:
+                print(msg)
+            if details["ok"]:
+                print("배치와 저장 데이터가 모두 같아요." if details["scope"] == "layout+data"
+                      else "부품의 번호, 종류, 모양, 순서, 자리, 크기가 모두 같아요.")
+            elif not details["layout_ok"]:
+                print("시안과 설계서의 배치가 달라요.")
+            else:
+                print("시안과 설계서의 데이터가 달라요. 부품: " + ", ".join(details["mismatches"]))
+            return 0 if details["ok"] else 1
         write(parsed.draft.resolve())
         print("설계서.md와 설계서.json을 만들었어요.")
     except (ValueError, OSError, KeyError, TypeError, StopIteration) as error:

@@ -7,7 +7,8 @@
   };
   const visible = el => {
     const style = getComputedStyle(el);
-    return style.visibility === 'visible' && style.opacity !== '0'
+    // A closed details element can still return rectangles for its hidden table.
+    return (!el.checkVisibility || el.checkVisibility()) && style.visibility === 'visible' && style.opacity !== '0'
       && Boolean(el.getClientRects().length);
   };
   const root = document.documentElement;

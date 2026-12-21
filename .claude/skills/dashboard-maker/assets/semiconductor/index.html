@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>반도체 시스템 시안 | Dashboard Maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f8fa;color:#15273b;font:15px/1.6 "Segoe UI","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header{background:#10283c;color:white}
+header div,main{max-width:1540px;margin:auto;padding:0 clamp(16px,3vw,52px)}
+header div,nav,.bar,.links{display:flex;align-items:center;gap:18px}
+header div{min-height:64px}
+header strong{font-size:18px;letter-spacing:-.04em}
+header span{margin-left:auto;color:#b5d6e5;font-size:13px}
+header svg{width:31px;flex-shrink:0}
+button,a{font:inherit;color:inherit;cursor:pointer}
+button{background:none;border:0;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #efaa48;outline-offset:3px}
+nav{border-bottom:1px solid #cbd6de;gap:30px;margin-bottom:23px}
+nav button{font-weight:650;color:#55677a;padding:18px 1px 14px;border-bottom:3px solid transparent}
+nav [aria-pressed=true]{color:#006d67;border-color:#007b73}
+section{display:grid;grid-template-columns:minmax(290px,340px) minmax(0,1fr);gap:clamp(18px,2.6vw,44px)}
+aside{padding:8px 0}
+small,#code{font:600 12px/1.4 Consolas,monospace;letter-spacing:.09em;color:#006d67}
+h1{font-size:25px;letter-spacing:-.06em;line-height:1.4;margin:5px 0 16px}
+#questions{display:grid;gap:8px}
+#questions button{width:100%;padding:13px 15px;text-align:left;border:1px solid #d5dfe5;border-radius:8px;background:white;display:grid;grid-template-columns:27px 1fr;align-items:baseline}
+#questions strong{letter-spacing:-.035em}
+#questions span{font-size:13px;color:#52667b;grid-column:2;margin:3px 0 0}
+#questions [aria-pressed=true]{background:#e4f4f1;border-color:#008179;box-shadow:inset 3px 0 #008179;color:#035e59}
+#questions button:hover{border-color:#008179}
+h2{font-size:14px;margin:23px 0 5px;color:#456075}
+#result{font:650 29px/1.4 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+p{margin:7px 0 13px;font-size:14px}
+#note{color:#4b6074;border-top:1px solid #d6dfe7;padding-top:13px}
+a{font-size:13px;text-underline-offset:4px;color:#006d67;font-weight:600}
+article{min-width:0}
+.bar{justify-content:space-between;padding:0 0 11px}
+.bar b{font-size:14px}
+iframe{background:white;border:1px solid #d4dde5;border-radius:9px;width:100%;height:clamp(600px,calc(100dvh - 207px),1250px)}
+footer{color:#52667b;padding:8px 0 18px;font-size:12px}
+@media(max-width:850px){
+ section{grid-template-columns:1fr;gap:20px}
+ nav{justify-content:space-between;gap:4px;margin-bottom:8px;font-size:14px}
+ header div{gap:10px;min-height:56px}header strong{font-size:16px}header span{font-size:12px}
+ h1{font-size:22px;margin:3px 0 11px}h2{margin-top:14px}
+ #questions button{padding:10px 13px}#questions button[aria-pressed=false] span{display:none}
+ aside{padding-bottom:0}iframe{height:82dvh}
+}
+</style>
+<header><div><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#8ee0d1" stroke-width="1.5"><circle cx="16" cy="16" r="14"/><path d="M10 4v24M16 2v25M22 4v24M4 10h24M2 16h28M4 22h24"/></svg><strong>반도체 시스템 시안</strong><span>합성 데이터 · 9개 시안</span></div></header>
+<main>
+<nav aria-label="시스템"><button>장비 가동</button><button>EDS 수율</button><button>CD 계측</button></nav>
+<section>
+<aside>
+<div id="code"></div><h1></h1>
+<div id="questions" role="group" aria-label="업무 질문"><button></button><button></button><button></button></div>
+<div aria-live="polite"><h2>계산 근거</h2><div id="result"></div><p id="proof"></p></div>
+<p id="note"></p>
+<div class="links"><a id="input">입력값 JSON</a><a id="plan">시안 설계 JSON</a></div>
+</aside>
+<article><div class="bar"><b id="label"></b><a id="open" target="_blank" rel="noopener">시안 크게 열기 ↗</a></div>
+<iframe title="선택한 시안"></iframe>
+<footer>각 시스템의 세 시안은 같은 데이터를 사용합니다. 에디터의 자동 추천은 현재 화면의 데이터와 배치에 따라 달라집니다.</footer>
+</article>
+</section>
+</main>
+<script>
+const cases=[
+ {dir:'equipment',code:'ETCH-03  /  06:00 – 14:00',title:'교대 중 가동 손실 점검',
+ note:'전체 교대 시간에 PM을 포함한 RUN 비율입니다. 알람 횟수만으로 정지 원인을 판정할 수 없습니다.',
+ views:[
+ ['교대 목표를 달성했나?','RUN 비율과 비가동 시간','81.25%','480분 중 390분 가동했습니다. 예시 목표 85%보다 3.75%p 낮습니다.'],
+ ['어느 구간에서 멈췄나?','장비 상태 타임라인','90분','08:30–09:00에 FAULT 30분, 10:00–11:00에 PM 60분입니다. 시간축은 06시부터 경과한 분입니다.'],
+ ['가장 잦은 알람은?','유형별 경보 목록','RF Match 4건','경보 총 7건 중 RF Match 4건, Vacuum 2건, Cooling 1건입니다.']]},
+ {dir:'yield',code:'EDS  /  LOT A17',title:'로트 수율과 불량 집중 구역',
+ note:'5×5 격자는 W03 구역별 불량 개수를 표시합니다. 구역별 검사 수가 없어 위치별 수율은 계산하지 않았습니다.',
+ views:[
+ ['로트 수율은 얼마인가?','검사한 다이 수로 가중','96.15%','2,000개 중 1,923개가 양품입니다. 웨이퍼마다 검사 수가 달라 수율을 단순 평균하면 95.75%로 낮아집니다.'],
+ ['W03의 불량은 어디에 몰렸나?','5×5 구역 히트맵','중앙 15개','W03 불량 40개 중 15개가 3행 3열에 있습니다. 히트맵 아래 ‘칸별 값’을 펼치면 원래 개수를 볼 수 있습니다.'],
+ ['수율이 가장 낮은 웨이퍼는?','웨이퍼별 수율표와 로트 BIN','W03 · 90%','400개 중 360개가 양품입니다. 로트 전체 불량은 77개이며 BIN 04에 42개, 07에 23개, 12에 12개입니다.']]},
+ {dir:'metrology',code:'LINE B  /  06:00 – 13:00',title:'CD 규격 이탈과 결측 확인',
+ note:'49–51 nm는 예시 규격입니다. 통계적 관리한계는 계산하지 않았습니다. 온도와 CD 산점도에는 유효한 7쌍만 표시합니다.',
+ views:[
+ ['규격을 벗어난 측정은 몇 건인가?','유효 측정과 규격 이탈 건수','1건 / 유효 7회','8회 중 08시 측정이 빠졌습니다. 유효한 7회 중 1회가 예시 규격의 상한 51 nm를 넘었습니다.'],
+ ['언제 상한을 넘었나?','시간별 CD 추이','12시 · 51.2 nm','12시에 상한보다 0.2 nm 높았습니다. 다음 13시 측정값은 50.9 nm입니다.'],
+ ['빠진 측정은 언제인가?','원본 시각과 측정값 대조','08시 · 결측','08시 CD는 null입니다. 0으로 대체하지 않고 추세선을 끊었으며, 해당 시각의 온도도 산점도에서 제외했습니다.']]}
+];
+const $=q=>document.querySelector(q), systems=[...document.querySelectorAll('nav button')], questions=[...document.querySelectorAll('#questions button')];
+let current=0;
+function show(i,j){
+ current=i;
+ const c=cases[i],v=c.views[j],path=c.dir+'/'+(j+1)+'.html';
+ systems.forEach((btn,k)=>btn.setAttribute('aria-pressed',k===i));
+ questions.forEach((btn,k)=>{
+  btn.setAttribute('aria-pressed',k===j);
+  btn.replaceChildren(...['small','strong','span'].map((el,n)=>{
+   const node=document.createElement(el);node.textContent=['0'+(k+1),...c.views[k]][n];return node;
+  }));
+ });
+ $('#code').textContent=c.code;$('h1').textContent=c.title;
+ $('#result').textContent=v[2];$('#proof').textContent=v[3];$('#note').textContent=c.note;
+ $('#label').textContent='시안 0'+(j+1)+' · '+v[1];
+ $('#open').href=path;$('#input').href=c.dir+'/input.json';$('#plan').href=c.dir+'/plan.json';
+ $('iframe').title=v[0];$('iframe').src=path;
+}
+systems.forEach((btn,k)=>btn.onclick=()=>show(k,0));
+questions.forEach((btn,k)=>btn.onclick=()=>show(current,k));
+show(0,0);
+</script>
+</html>

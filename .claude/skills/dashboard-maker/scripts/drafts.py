@@ -22,6 +22,12 @@ MOODS = {
              ("201e1b", "292622", "f2ebe0", "c0b4a6", "51463b", "f2ad79", "302016"), 8),
     "ink": (("f1f2f7", "ffffff", "232735", "555e72", "d9dde8", "384f9b", "ffffff"),
             ("191c26", "232835", "eaeef9", "b5bed4", "424a62", "a7bafa", "202641"), 16),
+    "forest": (("f2f5f2", "ffffff", "1b2920", "4c6253", "d4dfd6", "156b43", "ffffff"),
+               ("161d18", "202a23", "e7efe9", "a4b8aa", "3b4a40", "6ee0a8", "11281d"), 10),
+    "slate": (("f2f4f7", "ffffff", "1c2530", "4f5f70", "d5dce5", "25538a", "ffffff"),
+              ("161b22", "212832", "e8eef5", "a7b5c6", "3c4857", "89bdf8", "132338"), 8),
+    "plum": (("f5f2f7", "ffffff", "281e30", "5e506b", "dfd7e6", "6d3b8e", "ffffff"),
+             ("1b1721", "26202e", "efeaf4", "b7a9c4", "463c52", "d2a6f5", "241433"), 12),
 }
 DENSITIES = {"compact": (12, 16), "standard": (16, 20), "airy": (20, 24)}
 ROLES = ("bg", "surface", "ink", "muted", "border", "accent", "accent-ink")
@@ -81,6 +87,9 @@ def validate(plan):
     require(isinstance(data, dict) and data, "공통으로 쓸 데이터 항목을 적어 주세요.")
     for item in data.values():
         text_fields(item, ("name", "unit", "shape", "asof"))
+        if "source" in item:
+            text_fields(item["source"], ("name", "url", "license", "method"))
+            require(item["source"]["url"].startswith("https://"), "공개 자료의 출처 주소를 적어 주세요.")
         require(isinstance(item.get("sample"), dict) and item["sample"], "데이터 예시를 적어 주세요.")
         shape = item["shape"]
         field = "value" if shape == "single" else shape
@@ -130,6 +139,8 @@ def validate(plan):
 def values_for(key, item):
     values = {**item["sample"], "unit": item["unit"], "item": key, "label": item["name"],
               "shape": item["shape"], "asof": item["asof"], "fake": True}
+    if item.get("source"):
+        values.update(fake=False, source=item["source"])
     if item.get("target") is not None:
         values["target"] = item["target"]
     if item.get("limits") is not None:
@@ -200,7 +211,7 @@ def page(meta, fragments):
 
 def render_part(part, *, children=()):
     fragment = parts.render(part["kind"], part["variant"], part_id=part["id"], name=part["name"],
-                            slot=part["slot"], style=part["style"], fields=part["fields"], values=part["values"])
+                            slot=part["slot"], style=part["style"], fields=part["fields"], values=part.get("values", {}))
     node = Document(fragment).parts[part["id"]]
     if part.get("override"):
         fragment = with_attrs(fragment[:node.body], {"data-user-choice": "true"}) + fragment[node.body:]
@@ -218,12 +229,15 @@ def draft_page(plan, draft):
         fields = dict(part.get("fields", {}))
         fields.setdefault("title", values.get("label", plan["name"] if kind["kind"] == "header" else kind["name"]))
         if values:
-            fields["asof"] = f"가짜 데이터 · 단위 {values['unit']} · 기준 {values['asof']}"
+            origin = "공개 자료 · " + values["source"]["name"] if not values["fake"] else "가짜 데이터"
+            fields["asof"] = f"{origin} · 단위 {values['unit']} · 기준 {values['asof']}"
             if kind["kind"] == "kpi":
                 fields.setdefault("delta", f"목표 {values['target']}{values['unit']}" if "target" in values else "")
         if kind["kind"] == "header":
             asof = ", ".join(dict.fromkeys(item["asof"] for item in plan["data"].values()))
-            fields["asof"] = f"가짜 데이터 · 단위 항목별 표시 · 기준 {asof}"
+            origins = dict.fromkeys("공개 자료" if item.get("source") else "가짜 데이터"
+                                    for item in plan["data"].values())
+            fields["asof"] = f"{' / '.join(origins)} · 단위 항목별 표시 · 기준 {asof}"
         w, h = part["size"]["columns"], part["size"]["rows"]
         style = f"grid-column: span {w}; grid-row: span {h}"
         fragment = render_part({**part, "name": kind["name"] + (f" · {fields['title']}" if values else ""),

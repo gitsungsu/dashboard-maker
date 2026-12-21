@@ -3,7 +3,8 @@ import math
 from html import escape
 from statistics import quantiles
 
-LIMIT = 12
+TREND_LIMIT = 366
+DOT_LIMIT = 24
 EMPTY = '<p class="dm-empty">표시할 값이 없어요.</p>'
 
 
@@ -41,6 +42,10 @@ def unit(values):
 
 def omission(size, shown):
     return f'<p class="dm-meta">{shown}개 표시 · 나머지 {size - shown}개 생략</p>' if size > shown else ""
+
+
+def latest_note(size, shown):
+    return f'<p class="dm-meta">최근 {shown}개 표시 · 이전 {size - shown}개 생략</p>' if size > shown else ""
 
 
 def missing_values(count):
@@ -192,10 +197,10 @@ def stacked_totals(data):
 
 def trend(values, mode):
     full = series(values)
-    shown = full[:LIMIT]
+    shown = full[-TREND_LIMIT:]
     data = [v for _, v in shown if v is not None]
     if not data:
-        return EMPTY + omission(len(full), len(shown))
+        return EMPTY + latest_note(len(full), len(shown))
     limits = control_limits([v for _, v in full]) if mode.startswith("spc") else ()
     known_limits = [v for v in limits if v is not None]
     y, marks = scale(data + known_limits, 128, 16, zero=mode in {"bar", "area"})
@@ -220,14 +225,16 @@ def trend(values, mode):
                 body += f'<polygon class="dm-area" points="{coordinates(polygon)}"/>'
             if mode != "spc-points" and len(group) > 1:
                 body += path(group)
-            body += "".join(dot(x, h) for x, h in group)
+            # Dense lines read without dots, but a lone observation has no line to show it.
+            if mode == "spc-points" or len(shown) <= DOT_LIMIT or len(group) == 1:
+                body += "".join(dot(x, h) for x, h in group)
     caption = extent(shown, unit(values))
     if limits:
         caption += '<p class="dm-meta">' + " · ".join(
             f"{label} {fmt(v)}" for label, v in zip(("상한 UCL", "중심 CL", "하한 LCL"), limits)) + "</p>"
     return (svg(body, f"{len(shown)}개 구간에서 값 {len(data)}개를 표시한 그래프, "
                 f"최소 {fmt(min(data))}, 최대 {fmt(max(data))}, 단위 {unit(values)}")
-            + caption + omission(len(full), len(shown)))
+            + caption + latest_note(len(full), len(shown)))
 
 
 def horizontal(values, mode):
