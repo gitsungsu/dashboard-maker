@@ -929,6 +929,15 @@
     if (info.shape !== "none" && info.values) {
       const dataSec = section("데이터 편집");
       dataSec.dataset.sec = "data";
+      if (info.formula) {
+        dataSec.append(
+          el("p", "계산식 · " + info.formula, "data-hint data-formula"),
+          el("p", "표의 한 칸에서 온 값은 여기서 고치면 원본 표와 연결된 부품이 함께 바뀌어요."),
+          button("이 부품만 따로 쓰기", () => change("detach", {}, node.dataset.partId,
+            "원본 표와 연결을 끊었어요. 표를 고쳐도 이 부품은 바뀌지 않아요."), "data-detach"));
+      } else if (info.values.detached) {
+        dataSec.append(el("p", "원본 표와 연결을 끊은 값이에요.", "data-hint"));
+      }
       renderDataEditor({
         container: dataSec,
         info,

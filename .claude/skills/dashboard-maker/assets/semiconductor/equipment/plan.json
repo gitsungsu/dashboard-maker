@@ -3,6 +3,154 @@
   "purpose": "어느 시간에 RUN이 줄었나?",
   "viewer": "장비 엔지니어",
   "screen": "PC와 모바일",
+  "tables": {
+    "state": {
+      "name": "상태 구간",
+      "grain": "이어진 상태 1구간",
+      "asof": "06:00–14:00",
+      "columns": [
+        {
+          "key": "state",
+          "name": "상태",
+          "type": "category"
+        },
+        {
+          "key": "start",
+          "name": "시작",
+          "type": "number",
+          "unit": "분"
+        },
+        {
+          "key": "end",
+          "name": "끝",
+          "type": "number",
+          "unit": "분"
+        },
+        {
+          "key": "minutes",
+          "name": "길이",
+          "type": "number",
+          "unit": "분"
+        }
+      ],
+      "rows": [
+        [
+          "RUN",
+          0,
+          150,
+          150
+        ],
+        [
+          "FAULT",
+          150,
+          180,
+          30
+        ],
+        [
+          "RUN",
+          180,
+          240,
+          60
+        ],
+        [
+          "PM",
+          240,
+          300,
+          60
+        ],
+        [
+          "RUN",
+          300,
+          480,
+          180
+        ]
+      ]
+    },
+    "alarm": {
+      "name": "경보",
+      "grain": "경보 유형 1종",
+      "asof": "06:00–14:00",
+      "columns": [
+        {
+          "key": "type",
+          "name": "유형",
+          "type": "category"
+        },
+        {
+          "key": "count",
+          "name": "건수",
+          "type": "number",
+          "unit": "건"
+        }
+      ],
+      "rows": [
+        [
+          "RF Match",
+          4
+        ],
+        [
+          "Vacuum",
+          2
+        ],
+        [
+          "Cooling",
+          1
+        ]
+      ]
+    },
+    "hourly": {
+      "name": "시간당 RUN",
+      "grain": "1시간 구간. 상태 구간 표의 RUN을 매시 정각으로 나눠 미리 계산",
+      "asof": "06:00–14:00",
+      "columns": [
+        {
+          "key": "hour",
+          "name": "시각",
+          "type": "time"
+        },
+        {
+          "key": "run",
+          "name": "RUN",
+          "type": "number",
+          "unit": "분"
+        }
+      ],
+      "rows": [
+        [
+          "06:00",
+          60
+        ],
+        [
+          "07:00",
+          60
+        ],
+        [
+          "08:00",
+          30
+        ],
+        [
+          "09:00",
+          60
+        ],
+        [
+          "10:00",
+          0
+        ],
+        [
+          "11:00",
+          60
+        ],
+        [
+          "12:00",
+          60
+        ],
+        [
+          "13:00",
+          60
+        ]
+      ]
+    }
+  },
   "data": {
     "main": {
       "name": "RUN 비율 · 교대 전체 기준",
@@ -12,7 +160,29 @@
         "value": 81.25
       },
       "target": 85,
-      "asof": "06:00–14:00"
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "state",
+        "measure": {
+          "op": "ratio",
+          "scale": 100,
+          "num": {
+            "op": "sum",
+            "col": "minutes",
+            "where": [
+              [
+                "state",
+                "=",
+                "RUN"
+              ]
+            ]
+          },
+          "den": {
+            "op": "sum",
+            "col": "minutes"
+          }
+        }
+      }
     },
     "second": {
       "name": "비가동 · PM 포함",
@@ -22,7 +192,21 @@
         "value": 90
       },
       "target": null,
-      "asof": "06:00–14:00"
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "state",
+        "where": [
+          [
+            "state",
+            "!=",
+            "RUN"
+          ]
+        ],
+        "measure": {
+          "op": "sum",
+          "col": "minutes"
+        }
+      }
     },
     "feature": {
       "name": "06시부터 경과 시간",
@@ -58,7 +242,13 @@
         ]
       },
       "target": null,
-      "asof": "06:00–14:00"
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "state",
+        "start": "start",
+        "end": "end",
+        "label": "state"
+      }
     },
     "comparison": {
       "name": "유형별 경보",
@@ -81,7 +271,15 @@
         ]
       },
       "target": null,
-      "asof": "06:00–14:00"
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "alarm",
+        "by": "type",
+        "measure": {
+          "op": "sum",
+          "col": "count"
+        }
+      }
     },
     "extra": {
       "name": "시간당 RUN",
@@ -124,7 +322,15 @@
         ]
       },
       "target": null,
-      "asof": "06:00–14:00"
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "hourly",
+        "by": "hour",
+        "measure": {
+          "op": "sum",
+          "col": "run"
+        }
+      }
     }
   },
   "drafts": [

@@ -42,6 +42,8 @@ MESSAGES = {
     "mismatch": ("화면에 보이는 값과 저장된 데이터가 달라요", "표시값과 저장 데이터 중 기준을 맞춰 주세요."),
     "stale": ("값이 바뀌었는데 비교 문구는 예전 그대로예요", "비교 문구를 고치거나 지우고, 그대로 맞다면 그대로 두기를 골라 주세요."),
     "shared": ("같은 자료를 쓰는 부품끼리 값이 달라요", "맞는 값을 확인해 두 부품을 같게 고쳐 주세요."),
+    "derived": ("원본 표로 계산한 값과 달라요", "원본 표를 고치거나 이 부품을 따로 쓰도록 정해 주세요."),
+    "detached": ("원본 표와 연결을 끊은 값이에요", "표를 고쳐도 이 부품은 바뀌지 않아요."),
     "mixed-sample": ("공개 자료와 가짜 예시 데이터가 함께 들어 있어요", "예시 데이터 부품을 실제 데이터에 연결하거나 빼 주세요."),
     "duplicate": ("부품 번호가 겹쳐요", "부품마다 다른 번호를 넣어 주세요."),
     "contract": ("부품 표시나 데이터 형식이 맞지 않아요", "부품 이름과 번호, 모양, 자리, 데이터를 확인해 주세요."),
@@ -214,6 +216,7 @@ def selector_match(node, selector):
 
 def static(source):
     import inventory
+    import tables
     found = []
     has_public = False
     sample_nodes = []
@@ -330,6 +333,8 @@ def static(source):
                     detail=f"표시 {mm['shown_value']}{mm['shown_unit']} ≠ 저장 {mm['stored_value']}{mm['stored_unit']}. 둘 중 맞는 기준으로 맞춰 주세요.")
             if values.get("delta_basis") and field_text(doc, doc.own_fields(node).get("delta"), node):
                 add("stale", node)
+            if values.get("detached"):
+                add("detached", node, warning=True)
             if values.get("item"):
                 key = values["item"], full_fields.get("title")
                 numbers = parts.payload(definition["shape"], values)
@@ -340,6 +345,11 @@ def static(source):
                 has_public = True
             if bool(values.get("fake") or "가짜 데이터" in fields.get("asof", "")):
                 sample_nodes.append(node)
+    try:
+        for node in tables.issues(doc):
+            add("derived", node)
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError) as error:
+        add("contract", detail=str(error) if isinstance(error, ValueError) else "시안의 원본 표를 읽을 수 없어요.")
     if has_public and sample_nodes:
         for snode in sample_nodes:
             add("mixed-sample", snode, warning=True)

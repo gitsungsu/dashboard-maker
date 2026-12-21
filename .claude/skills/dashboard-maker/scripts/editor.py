@@ -20,6 +20,7 @@ from pathlib import Path
 import inventory
 import layout
 import parts
+import tables
 import terms
 from htmldoc import Document, IncludeChildren, atomic, digest, edit, read
 
@@ -38,6 +39,7 @@ def overlay_source():
 
 
 SAFE_EVIDENCE_OPS = frozenset({"max", "min", "latest", "delta", "count", "missing", "target_gap", "range"})
+TABLE = re.compile(r'(<script id="dm-data" type="application/json">)(.*?)(?=</script>)', re.S)
 UNSAFE_URI = re.compile(r"(?:https?|javascript|data|vbscript|file)\s*:", re.I)
 
 
@@ -205,6 +207,36 @@ def save_note(folder, info):
     return note
 
 
+def pack(state):
+    """Store each embedded table once; most undo steps share the same one."""
+    stored = {}
+
+    def shrink(source):
+        match = TABLE.search(source)
+        if not match:
+            return source
+        key = digest(match[2])
+        stored[key] = match[2]
+        return {"table": key, "before": source[:match.start(2)], "after": source[match.end(2):]}
+
+    def walk(item):
+        packed = {**item, "snapshots": [shrink(s) for s in item["snapshots"]]}
+        if item.get("pending"):
+            packed["pending"] = walk(item["pending"])
+        return packed
+
+    packed = walk(state)
+    return {**packed, "tables": stored} if stored else packed
+
+
+def unpack(state):
+    stored = state.pop("tables", {})
+    for item in filter(None, (state, state.get("pending"))):
+        item["snapshots"] = [s if isinstance(s, str) else s["before"] + stored[s["table"]] + s["after"]
+                             for s in item["snapshots"]]
+    return state
+
+
 class ExternalChange(ValueError):
     pass
 
@@ -217,15 +249,15 @@ class Editor:
         self.lock = threading.RLock()
         source = read(draft)
         Document(source)
-        self.state = load_json(self.journal, {"snapshots": [source], "labels": ["처음 상태"],
-                                              "index": 0, "external": 0})
+        self.state = unpack(load_json(self.journal, {"snapshots": [source], "labels": ["처음 상태"],
+                                                     "index": 0, "external": 0}))
         pending = self.state.get("pending")
         if pending and source == pending["snapshots"][pending["index"]]:
             self.state = pending
         else:
             self.state.pop("pending", None)
         self.refresh(source)
-        save_json(self.journal, self.state)
+        save_json(self.journal, pack(self.state))
 
     def _labels(self):
         snapshots = self.state["snapshots"]
@@ -247,6 +279,8 @@ class Editor:
             "duplicate": f"부품 복제 · {name}",
             "remove": f"부품 빼기 · {name}",
             "layout": "추천 배치 적용",
+            "rebind": "원본 표 수정",
+            "detach": f"원본 표와 연결 끊기 · {name}",
             "theme": f"테마 · {name}",
             "batch": f"다중 편집 · {name}",
             "autofix": f"품질 자동 보정 · {name}",
@@ -263,11 +297,11 @@ class Editor:
             return False
         self.state = {"snapshots": [source], "labels": ["외부 변경 반영"],
                       "index": 0, "external": self.state["external"] + 1}
-        save_json(self.journal, self.state)
+        save_json(self.journal, pack(self.state))
         return True
 
     def commit(self, next_state, action, detail):
-        save_json(self.journal, {**self.state, "pending": next_state})
+        save_json(self.journal, pack({**self.state, "pending": next_state}))
         def unchanged():
             if self.refresh():
                 raise ExternalChange("파일이 편집기 밖에서 바뀌었어요. 새 내용을 불러왔어요.")
@@ -275,7 +309,7 @@ class Editor:
         source = next_state["snapshots"][next_state["index"]]
         atomic(self.draft, source, verify=unchanged)
         self.state = next_state
-        save_json(self.journal, self.state)
+        save_json(self.journal, pack(self.state))
         log = self.folder / "history.jsonl"
         with log.open("a", encoding="utf-8", newline="") as stream:
             stream.write(json.dumps({"time": time.time(), "action": action,
@@ -403,6 +437,18 @@ class Editor:
                 kind = parts.catalog()[data["kind"]]
                 return [{**v, "html": parts.swap(doc, node, v["id"], kind["kind"])}
                         for v in kind["variants"]]
+            if action in {"table", "trace"}:
+                stored = tables.load(doc)
+                if not stored:
+                    raise ValueError("이 시안에는 원본 표가 없어요.")
+                links = {node.id: item for node, _, item in tables.bound(doc, stored)}
+                if action == "table":
+                    return {"tables": stored["tables"], "edits": stored.get("edits", []),
+                            "formulas": {key: tables.explain(stored, item) for key, item in links.items()}}
+                if data["id"] not in links:
+                    raise ValueError("원본 표와 연결된 부품이 아니에요.")
+                return {**tables.trace(stored, links[data["id"]], data.get("at")),
+                        "formula": tables.explain(stored, links[data["id"]])}
             if action == "part":
                 node = doc.parts[data["id"]]
                 fields, values = parts.data(doc, node)
@@ -416,9 +462,12 @@ class Editor:
                 ]
                 actual = {key: fields[key] for key in doc.own_fields(node)}
                 siblings = [p.id for p in doc.parts.values() if p.parent is node.parent]
+                stored = tables.load(doc)
+                formula = next((tables.explain(stored, item) for linked, _, item in tables.bound(doc, stored)
+                                if linked is node), None) if stored else None
                 return {"name": node.name, "slot": node.attrs["data-slot"], "kind": kind["name"],
                         "variant": node.attrs["data-variant"], "fields": actual,
-                        "values": values, "shape": kind["shape"],
+                        "values": values, "shape": kind["shape"], "formula": formula,
                         "kindID": kind["kind"], "word": terms.card_label(kind), "cross": choices,
                         "style": node.attrs.get("style", ""), "siblings": siblings,
                         "children": [part.name for part in doc.descendants(node)],
@@ -478,6 +527,13 @@ class Editor:
             elif action == "theme":
                 source, label = layout.restyle(doc, data.get("mood"), data.get("density"))
                 result = {"name": label, "selected": None}
+            elif action == "rebind":
+                source, changed = tables.set_cells(self.source, data["edits"])
+                result = {"name": "원본 표", "selected": data.get("selected"), "changed": changed}
+            elif action == "detach":
+                source, result = tables.detach(self.source, data["id"])
+            elif action == "set_data":
+                source, result = tables.edit_data(self.source, data["id"], **data.get("args", {}))
             elif action == "batch":
                 source, result = layout.batch_edit(self.source, data.get("op"), data.get("ids"), **data.get("args", {}))
             else:
@@ -587,7 +643,7 @@ class Handler(BaseHTTPRequestHandler):
             self.json(400, {"error": str(error), "children": error.names})
         except ExternalChange as error:
             self.json(409, {"error": str(error)})
-        except (KeyError, TypeError, ValueError, OSError) as error:
+        except (KeyError, IndexError, TypeError, ValueError, OSError) as error:
             message = str(error) if isinstance(error, ValueError) else "이 작업을 마치지 못했어요."
             self.json(400, {"error": message})
 
@@ -598,13 +654,20 @@ class Handler(BaseHTTPRequestHandler):
         self.route(post=True)
 
 
-def control(info, action):
+def call(info, action, data, timeout):
     address = f"http://127.0.0.1:{info['port']}/api/{action}"
-    request = urllib.request.Request(address, data=b"{}", headers={
+    request = urllib.request.Request(address, data=json.dumps(data).encode(), headers={
         "Content-Type": "application/json", "X-DM-Token": info["token"]})
     try:
-        with LOOPBACK_OPENER.open(request, timeout=.6) as response:
+        with LOOPBACK_OPENER.open(request, timeout=timeout) as response:
             return json.load(response)
+    except urllib.error.HTTPError as error:
+        raise ValueError(json.load(error).get("error", "편집기가 요청을 처리하지 못했어요.")) from None
+
+
+def control(info, action):
+    try:
+        return call(info, action, {}, .6)
     except (OSError, ValueError):
         return None
 

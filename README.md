@@ -65,6 +65,10 @@
 - **설계서·내보내기**: 변경 요약(단계·추가·삭제), 마크다운 복사, `설계서.md` 다운로드, 편집기 코드가 없는 **깨끗한 HTML** 다운로드를 지원합니다.
 - 단축키: `Ctrl+K`(빠른 찾기), `Ctrl+Z`/`Ctrl+Y`(실행 취소/다시 실행), `Ctrl+Enter`(메모 저장), `Shift+클릭`(다중 선택), 더블클릭(인라인 글자 편집).
 
+## 원본 표에서 계산하는 시안
+
+CSV나 엑셀에서 복사한 표를 한 번 넣으면 지표, 그래프, 표의 숫자를 거기서 계산합니다. 측정값 한 칸을 고치면 연결된 부품이 모두 바뀌고, 실행 취소는 한 번입니다. 설계서에는 계산식과 원본 표가 들어갑니다. 표를 만드는 방법은 [계획과 배치](.claude/skills/dashboard-maker/references/layouts.md)에 있습니다. DB나 API에는 연결하지 않습니다.
+
 ## 내장 디자인 스킬
 
 [references/design/](.claude/skills/dashboard-maker/references/design/) 아래에 세 디자인 스킬의 원문과 라이선스를 함께 내장했습니다. 참고할 때도 `dashboard-maker`의 한글 우선·범위 제한 편집·오프라인 검증 규칙이 항상 우선합니다.
@@ -133,7 +137,7 @@ python ".claude/skills/dashboard-maker/scripts/editor.py" open "대시보드 시
 python -m pytest .claude/skills/dashboard-maker/tests
 ```
 
-GitHub에는 용어 데이터 원본 파일을 올리지 않았습니다. 그래서 그 파일을 비교하는 테스트 1개는 건너뜁니다. 현재 저장소 기준 393개가 통과하고 4개는 건너뜁니다(요소 도감 원본 1개, 용어 데이터 원본 1개, React 19/Vite 픽스처 2개).
+GitHub에는 용어 데이터 원본 파일을 올리지 않았습니다. 그래서 그 파일을 비교하는 테스트 1개는 건너뜁니다. 현재 저장소 기준 450개가 통과하고 4개는 건너뜁니다(요소 도감 원본 1개, 용어 데이터 원본 1개, React 19/Vite 픽스처 2개).
 
 ## 출처
 

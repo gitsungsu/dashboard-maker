@@ -238,6 +238,7 @@ def apply_plan(doc, plan, *, swaps=None, hypothesis=None):
     - hypothesis: preview-only data override(s); caller MUST pass None for real commits.
     """
     import parts
+    import tables
     from htmldoc import edit as doc_edit
 
     model = describe(doc)
@@ -258,8 +259,8 @@ def apply_plan(doc, plan, *, swaps=None, hypothesis=None):
             values = patch.get("values")
             if not isinstance(values, dict):
                 raise ValueError("가정 실험 값이 올바르지 않아요.")
-            current, _ = doc_edit(current, "set_data", pid, values=values, force=True)
-            hyp_ids.add(pid)
+            current, outcome = tables.edit_data(current, pid, values=values, force=True)
+            hyp_ids.update(outcome.get("changed", [pid]))
     applied_swaps = []
     if swaps:
         if not isinstance(swaps, list):

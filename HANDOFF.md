@@ -275,7 +275,6 @@ python "$skill/scripts/inventory.py" "$skill/assets/semiconductor/metrology/1.ht
 **다음 핵심 기능:** 시안에 원본 표를 한 번만 넣고 모든 숫자를 거기서 계산한다. 연동 수정, 실제로 움직이는 필터, 자료 교체, 계산식이 담긴 설계서가 여기서 나온다.
 
 - 설계서: [docs/live-data-design.md](docs/live-data-design.md)
-- 재현: `python -B docs/live-data-poc.py` (저장소 파일을 바꾸지 않음)
 - 승인: 2026-12-22 사용자가 설계서 10절의 두 가지(표 파일 읽기까지 범위 확대, 0단계 뒤 v4 커밋)를 승인했다.
 
 ### 0단계 완료
@@ -288,4 +287,22 @@ python "$skill/scripts/inventory.py" "$skill/assets/semiconductor/metrology/1.ht
 | 같은 자료의 불일치 (`check.py`) | `item`과 제목이 같은데 값이 다르면 `shared`로 지적한다. 제목이 다르면 다른 지표로 본다. |
 | 추천 근거 (`editor.py`, `ideas.js`) | 11절의 배열 형식을 읽고, 읽지 못한 근거는 카드에 표시한다. |
 
-테스트는 `tests/test_data_consistency.py`(19개)이고 전체 결과는 393개 통과, 4개 건너뜀이다. 기존 시안 34개의 부품 214개는 다시 그려도 바뀌지 않는다. 서로 다른 `item`에서 계산된 값의 불일치(위 CD 계측 사례)는 아직 남아 있으며 1단계에서 해결한다.
+테스트는 `tests/test_data_consistency.py`(19개)이고 전체 결과는 393개 통과, 4개 건너뜀이다. 기존 시안 34개의 부품 214개는 다시 그려도 바뀌지 않는다. 서로 다른 `item`에서 계산된 값의 불일치(위 CD 계측 사례)는 1단계에서 해결했다. 0단계와 v4는 `studio-v4` 브랜치의 `c844771`에 커밋했다.
+
+### 1단계 완료 · 표와 계산
+
+| 영역 | 파일 | 동작 |
+|---|---|---|
+| 표·계산·가져오기 | `scripts/tables.py` (신규) | CSV·엑셀 붙여넣기(UTF-8, CP949), 등록된 계산 9종, 개인정보로 보이는 열 제외, 2,000행·200KB 제한, 큰 표 묶기 |
+| 계획 | `drafts.py` | 데이터 항목에 `sample` 대신 `compute`. 표와 단위·규격이 다르면 거부. 기존 계획도 그대로 읽음 |
+| 편집 | `editor.py`, `layout.py` | API `table`, `trace`, `rebind`, `detach`. 차트에서 고친 값은 원본 칸으로 보내고, 여러 행으로 계산한 값은 거부. 가정 실험도 연결된 부품 전체에 적용 |
+| 검사 | `check.py` | 표와 다른 값 `derived`, 연결을 끊은 값 `detached` |
+| 설계서 | `spec.py` | 부품별 계산식, 원본 표, 직접 고친 칸. `verify`가 표와 계산 규칙도 비교 |
+| 실행 취소 기록 | `editor.py` | 같은 표는 `undo.json`에 한 번만 저장 |
+| 화면 | `overlay.js` | 데이터 패널에 계산식과 ‘이 부품만 따로 쓰기’ |
+| 예시 | `assets/semiconductor/*` | 9개 시안을 원본 표 방식으로 다시 만듦. 값 15개는 이전과 같음 |
+
+- 형식은 설계서 4절과 `references/layouts.md`의 ‘원본 표에서 계산하기’에 고정했다. 2단계 화면은 위 API 네 개만 쓰면 된다. 응답 예시는 `tests/test_tables.py`에 있다.
+- `trace`의 `at`: 시계열·항목은 이름, 격자는 `[행, 열]`, 산점도·구간은 순번이다. `cell`이 있으면 바로 고칠 수 있는 칸이고, 없으면 `rows`의 행으로 계산한 값이다.
+- 전체 테스트 450개 통과, 4개 건너뜀. 1단계도 `studio-v4`에 커밋했다.
+- **다음:** AGY가 설계서 7절 2단계(원본 표 패널, 행 강조, 실제로 움직이는 필터)를 맡는다. 1단계 계산은 구현하지 않은 쪽이 독립적으로 다시 계산해 검수한다.

@@ -4,6 +4,7 @@ import re
 from html import escape
 
 import parts
+import tables
 from htmldoc import Document, digest, read, with_attrs
 
 LAYOUTS = {
@@ -81,6 +82,7 @@ def layout_difference(first, second):
 
 
 def validate(plan):
+    plan = tables.fill(plan)
     text_fields(plan, ("name", "purpose", "viewer", "screen"))
     text_fields(plan.get("direction"), DIRECTION)
     data = plan.get("data")
@@ -146,6 +148,8 @@ def values_for(key, item):
     if item.get("limits") is not None:
         values["limits"] = item["limits"]
         values.update({k: v for k, v in item["limits"].items() if k in {"lower", "upper"}})
+    if item.get("excluded"):
+        values["excluded"] = item["excluded"]
     return values
 
 
@@ -199,13 +203,14 @@ def metadata(doc):
     return json.loads(doc.source[node.body:node.close]) if node else {}
 
 
-def page(meta, fragments):
+def page(meta, fragments, data=None):
     title = escape(meta["name"])
     return (f'<!doctype html>\n<html lang="ko"><head><meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
             f'<title>{title}</title>\n<style id="dm-parts-css">\n' + read(parts.ASSETS / "parts.css")
             + '\n</style>\n<style>\n' + css(meta["design"]) + '</style>\n'
             + '<script id="dm-project" type="application/json">' + encoded(meta)
+            + ("</script>\n" '<script id="dm-data" type="application/json">' + tables.encode(data) if data else "")
             + f'</script>\n</head>\n<body><main data-columns="{LAYOUTS[meta["design"]["layout"]][0]}">\n' + "\n".join(fragments) + '\n</main></body></html>\n')
 
 
@@ -220,7 +225,8 @@ def render_part(part, *, children=()):
 
 
 def draft_page(plan, draft):
-    library = parts.catalog()
+    plan = tables.fill(plan)
+    library, data = parts.catalog(), tables.embedded(plan)
     baseline, fragments = {}, []
     for part in draft["parts"]:
         kind = library[part["kind"]]
@@ -231,6 +237,10 @@ def draft_page(plan, draft):
         if values:
             origin = "공개 자료 · " + values["source"]["name"] if not values["fake"] else "가짜 데이터"
             fields["asof"] = f"{origin} · 단위 {values['unit']} · 기준 {values['asof']}"
+            fields["asof"] = tables.note_excluded(fields["asof"], values.get("excluded"))
+            text = tables.comparison(data, data["items"][key], values["unit"]) if data and key in data["items"] else None
+            if text is not None:
+                fields["delta"] = text
             if kind["kind"] == "kpi":
                 fields.setdefault("delta", f"목표 {values['target']}{values['unit']}" if "target" in values else "")
         if kind["kind"] == "header":
@@ -247,5 +257,5 @@ def draft_page(plan, draft):
     meta = {key: plan[key] for key in ("name", "purpose", "viewer", "screen", "direction")}
     meta["design"] = {key: draft[key] for key in ("name", "layout", "mood", "density")}
     meta["baseline"] = baseline
-    return page(meta, fragments)
+    return page(meta, fragments, data)
 

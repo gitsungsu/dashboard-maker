@@ -31,6 +31,10 @@ def catalog():
     return {path.parent.name: json.loads(read(path)) for path in sorted(ASSETS.glob("*/kind.json"))}
 
 
+def definition(kind):
+    return json.loads(read(ASSETS / kind / "kind.json"))
+
+
 def json_attr(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
@@ -145,12 +149,21 @@ def data(doc, node):
     return fields, json.loads(node.attrs.get("data-values", "{}"))
 
 
+def whole(value):
+    """1 and 1.0 are the same reading; browsers and Python write them differently."""
+    if isinstance(value, float) and value.is_integer() and abs(value) < 2 ** 53:
+        return int(value)
+    if isinstance(value, list):
+        return [whole(v) for v in value]
+    return {k: whole(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+
 def payload(shape, values, keys=("value", "series", "rows", "matrix", "points", "events", "target", "limits", "unit")):
     """Canonical text of the stored measurements, ignoring labels and provenance."""
     kept = {key: values[key] for key in keys if key in values}
     if shape == "single" and "value" in keys:
         kept["value"] = readings.scalar(values)
-    return json.dumps(kept, ensure_ascii=False, sort_keys=True)
+    return json.dumps(whole(kept), ensure_ascii=False, sort_keys=True)
 
 
 def comparison_basis(values):

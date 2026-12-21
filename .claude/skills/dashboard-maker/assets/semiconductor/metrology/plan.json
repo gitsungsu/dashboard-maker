@@ -3,6 +3,78 @@
   "purpose": "어느 시점이 규격을 벗어났나?",
   "viewer": "공정 엔지니어",
   "screen": "PC와 모바일",
+  "tables": {
+    "cd": {
+      "name": "CD 계측",
+      "grain": "시각별 측정 1회",
+      "asof": "06:00–13:00",
+      "columns": [
+        {
+          "key": "time",
+          "name": "시각",
+          "type": "time"
+        },
+        {
+          "key": "cd",
+          "name": "CD",
+          "type": "number",
+          "unit": "nm",
+          "limits": {
+            "lower": 49,
+            "upper": 51
+          }
+        },
+        {
+          "key": "temp",
+          "name": "온도",
+          "type": "number",
+          "unit": "°C"
+        }
+      ],
+      "rows": [
+        [
+          "06:00",
+          50.1,
+          21.1
+        ],
+        [
+          "07:00",
+          50.0,
+          21.3
+        ],
+        [
+          "08:00",
+          null,
+          21.2
+        ],
+        [
+          "09:00",
+          50.3,
+          21.4
+        ],
+        [
+          "10:00",
+          50.6,
+          21.5
+        ],
+        [
+          "11:00",
+          50.7,
+          21.5
+        ],
+        [
+          "12:00",
+          51.2,
+          21.8
+        ],
+        [
+          "13:00",
+          50.9,
+          21.6
+        ]
+      ]
+    }
+  },
   "data": {
     "main": {
       "name": "규격 이탈 · 49–51 nm",
@@ -12,7 +84,15 @@
         "value": 1
       },
       "target": null,
-      "asof": "06:00–13:00"
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "measure": {
+          "op": "outside",
+          "col": "cd"
+        }
+      },
+      "excluded": 1
     },
     "second": {
       "name": "유효 측정 · 총 8회",
@@ -22,7 +102,14 @@
         "value": 7
       },
       "target": null,
-      "asof": "06:00–13:00"
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "measure": {
+          "op": "valid",
+          "col": "cd"
+        }
+      }
     },
     "feature": {
       "name": "시간별 CD",
@@ -36,7 +123,7 @@
           },
           {
             "label": "07:00",
-            "value": 50.0
+            "value": 50
           },
           {
             "label": "08:00",
@@ -69,7 +156,15 @@
         "lower": 49,
         "upper": 51
       },
-      "asof": "06:00–13:00"
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "by": "time",
+        "measure": {
+          "op": "last",
+          "col": "cd"
+        }
+      }
     },
     "comparison": {
       "name": "측정 기록",
@@ -83,7 +178,7 @@
           },
           {
             "label": "07:00",
-            "value": 50.0
+            "value": 50
           },
           {
             "label": "08:00",
@@ -112,7 +207,15 @@
         ]
       },
       "target": null,
-      "asof": "06:00–13:00"
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "by": "time",
+        "measure": {
+          "op": "last",
+          "col": "cd"
+        }
+      }
     },
     "extra": {
       "name": "온도와 CD",
@@ -156,7 +259,12 @@
         "x_unit": "°C"
       },
       "target": null,
-      "asof": "06:00–13:00"
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "x": "temp",
+        "y": "cd"
+      }
     }
   },
   "drafts": [

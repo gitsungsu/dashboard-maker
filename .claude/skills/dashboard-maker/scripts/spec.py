@@ -8,6 +8,7 @@ from pathlib import Path
 import drafts
 import editor
 import parts
+import tables
 import terms
 from htmldoc import Document, atomic, digest, read, projected
 
@@ -45,6 +46,8 @@ def collect(path, source, decisions=None):
     columns = drafts.LAYOUTS[design["layout"]][0]
     notes = editor.notes_at(editor.state_dir(path))
     library = parts.catalog()
+    data = tables.load(doc)
+    links = {node.id: tables.explain(data, item) for node, _, item in tables.bound(doc, data)} if data else {}
     items = []
     for index, node in enumerate(doc.parts.values()):
         attrs = node.attrs
@@ -89,7 +92,8 @@ def collect(path, source, decisions=None):
                                "sample": {key: values[key] for key in ("value", "series", "rows", "matrix", "points", "events") if key in values}},
                       "states": states, "interactions": view_behavior(doc, node),
                       "override": attrs.get("data-user-choice") == "true",
-                      "warning": variant.get("warn", {}).get("why")})
+                      "warning": variant.get("warn", {}).get("why"),
+                      **({"formula": links[node.id]} if node.id in links else {})})
     tops = [part for part in items if not part["parent"]]
     sizes = [(part["size"]["columns"], part["size"]["rows"]) for part in tops]
     for part, (row, column) in zip(tops, drafts.position_grid(sizes, columns)):
@@ -102,7 +106,7 @@ def collect(path, source, decisions=None):
                      "max_width": 1440, "mobile": {"at": 390, "breakpoint": 720, "columns": 1,
                                                   "gap": 12, "edge": 12, "padding": 16, "title": 24,
                                                   "order": [part["id"] for part in tops]}},
-            "parts": items, "decisions": decisions or {}}
+            "parts": items, **({"source_data": data} if data else {}), "decisions": decisions or {}}
 
 
 def sample_text(value):
@@ -117,6 +121,10 @@ def sample_text(value):
     if isinstance(value, list):
         return " / ".join(map(sample_text, value)) or "없음"
     return str(value)
+
+
+def cell(text):
+    return str(text).replace("|", "\\|").replace("\n", " ")
 
 
 def markdown(spec):
@@ -173,6 +181,10 @@ def markdown(spec):
             out += [f"- 데이터 · {data['name']} · 단위 {data['unit'] or '기록 없음'} · 형식 {shape}",
                     f"- 기준과 한계 · {data['asof'] or '기록 없음'} · 목표 {target} · 한계 {limits}",
                     f"- 예시 값{' (가짜 데이터)' if data['fake'] else ''} · {sample}"]
+            if p.get("formula"):
+                out.append(f"- 계산식 · {p['formula']}")
+            if p["values"].get("detached"):
+                out.append("- 계산식 · 원본 표와 연결을 끊고 따로 정한 값")
             provenance = p["values"].get("source")
             if isinstance(provenance, dict) and provenance.get("name"):
                 modified_note = " · 공개 자료 기반 · 사용자 수정" if p["data"].get("user_modified") else ""
@@ -189,6 +201,23 @@ def markdown(spec):
         out += ["- 마우스 및 클릭 · " + " ".join(p["interactions"])]
         if p["override"]:
             out.append("- 직접 고른 부품 · " + (p["warning"] or "그대로 넣기를 선택했어요."))
+        out.append("")
+    for table in spec.get("source_data", {}).get("tables", {}).values():
+        out += [f"## 원본 표 · {cell(table['name'])}", "", f"- 한 행의 뜻 · {table['grain']}", f"- 기준 · {table['asof']} · {len(table['rows'])}행"]
+        for c in table["columns"]:
+            if c.get("limits"):
+                out.append(f"- {c['name']}의 한계 · {parts.charts.fmt(c['limits']['lower'])}~{parts.charts.fmt(c['limits']['upper'])}{c.get('unit', '')}")
+            if c.get("additive") is False:
+                out.append(f"- {c['name']} · 다시 더할 수 없는 값")
+        edited = [e for e in spec["source_data"].get("edits", []) if spec["source_data"]["tables"][e["table"]] is table]
+        if edited:
+            out.append("- 직접 고친 칸 · " + ", ".join(
+                f"{e['row'] + 1}행 {tables.column(table, e['col'])['name']} {tables.label(e['from'])} → {tables.label(e['to'])}" for e in edited))
+        heads = [cell(c["name"] + (f" ({c['unit']})" if c.get("unit") else "")) for c in table["columns"]]
+        out += ["", "| " + " | ".join(heads) + " |", "|" + "---|" * len(heads)]
+        out += ["| " + " | ".join(cell(tables.label(v)) for v in row) + " |" for row in table["rows"][:30]]
+        if len(table["rows"]) > 30:
+            out += ["", f"처음 30행입니다. 전체 {len(table['rows'])}행은 설계서.json의 source_data에 있습니다."]
         out.append("")
     if spec["decisions"].get("confirmed_with_findings"):
         out += ["## 확정할 때의 선택", "", "검사 결과와 열린 메모를 확인하고 현재 시안으로 확정했어요.", ""]
@@ -214,7 +243,7 @@ def rebuild(spec):
         return [drafts.render_part(p, children=render_children(p["id"]))
                 for p in spec["parts"] if p["parent"] == parent]
     meta = {key: spec[key] for key in ("name", "purpose", "viewer", "screen", "direction", "design")}
-    return drafts.page(meta, render_children(None))
+    return drafts.page(meta, render_children(None), spec.get("source_data"))
 
 
 def signature(source):
@@ -284,7 +313,10 @@ def verify_details(spec_file, draft):
                 if fkey in saved_fields and saved_fields.get(fkey) != cur[ckey]:
                     mismatches.append(pid)
                     break
-        data_ok = len(mismatches) == 0
+        tables_ok = saved.get("source_data") == tables.load(Document(actual_source))
+        if not tables_ok:
+            warnings.append("원본 표나 계산식이 설계서와 달라요.")
+        data_ok = len(mismatches) == 0 and tables_ok
     return {
         "ok": layout_ok and data_ok,
         "layout_ok": layout_ok,
@@ -322,7 +354,8 @@ def main(argv=None):
             elif not details["layout_ok"]:
                 print("시안과 설계서의 배치가 달라요.")
             else:
-                print("시안과 설계서의 데이터가 달라요. 부품: " + ", ".join(details["mismatches"]))
+                print("시안과 설계서의 데이터가 달라요." + (
+                    " 부품: " + ", ".join(details["mismatches"]) if details["mismatches"] else ""))
             return 0 if details["ok"] else 1
         write(parsed.draft.resolve())
         print("설계서.md와 설계서.json을 만들었어요.")
