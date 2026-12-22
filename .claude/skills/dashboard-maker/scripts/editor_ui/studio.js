@@ -615,7 +615,7 @@ function createStudio({
           chip.append(
             el("strong", ds.title),
             el("small", ds.summary || ds.unit || ds.shape),
-            el("span", ds.source && !ds.sample ? (ds.user_modified ? "사용자 수정" : "공개 자료") : "예시", "card-origin-badge")
+            el("span", ds.source && !ds.sample ? (ds.user_modified ? "사용자 수정" : "공개 자료") : (ds.given && !ds.sample ? "받은 자료" : "예시"), "card-origin-badge")
           );
           datasetsRow.append(chip);
         }
@@ -648,7 +648,7 @@ function createStudio({
         top.append(el("strong", kindMeta.name), el("small", variant.name));
         card.append(top);
         const originLabel = bindDataset
-          ? (bindDataset.source && !bindDataset.sample ? "실제 연결" : "시안 데이터")
+          ? ((bindDataset.source || bindDataset.given) && !bindDataset.sample ? "실제 연결" : "시안 데이터")
           : "예시 데이터";
         card.append(el("span", originLabel, "card-origin-badge" + (bindDataset ? "" : " is-sample")));
         if (variant.when) card.append(el("span", variant.when, "library-when"));
@@ -731,9 +731,8 @@ function createStudio({
     const a = document.createElement("a");
     a.href = url;
     a.download = filename;
-    document.body.append(a);
+    // Not attached to the page: the editor cancels every click that passes through it.
     a.click();
-    a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -767,8 +766,20 @@ function createStudio({
       message("편집기 코드가 없는 깨끗한 HTML을 저장했어요.");
     });
     htmlDl.prepend(createIcon("download", 13));
+    let excludedIds = [];
+    const liveDl = button("움직이는 HTML", async () => {
+      try {
+        const res = await api("export-interactive", {without: excludedIds});
+        downloadText((document.title || "시안") + " (움직임).html", res.html, "text/html;charset=utf-8");
+        message("필터가 움직이는 HTML을 저장했어요 (상태 " + res.state_count + "개 · " + (res.size_bytes / 1024).toFixed(1) + "KB).");
+      } catch (err) {
+        message(err.message || "움직이는 HTML을 만들지 못했어요.");
+      }
+    });
+    liveDl.prepend(createIcon("download", 13));
+    liveDl.disabled = true;
     const close = button("닫기", () => specModal.close());
-    actions.append(copyBtn, mdDl, htmlDl, close);
+    actions.append(copyBtn, mdDl, htmlDl, liveDl, close);
     head.append(title, actions);
     const body = el("div", undefined, "modal-body");
     body.append(el("p", "설계서를 불러오고 있어요…"));
@@ -776,9 +787,42 @@ function createStudio({
     specModal.showModal();
     let currentMarkdown = "";
     try {
-      const result = await api("spec");
+      const [result, exportInfo] = await Promise.all([
+        api("spec"),
+        api("export-info", {without: excludedIds}).catch(() => ({can_export: false, reason: "움직이는 HTML 정보를 불러오지 못했어요.", controls: []})),
+      ]);
       currentMarkdown = result.markdown || "";
       copyBtn.disabled = mdDl.disabled = !currentMarkdown;
+      const exportBox = el("div", undefined, "spec-export-box");
+      const updateExportUI = (info) => {
+        liveDl.disabled = !info.can_export;
+        liveDl.title = info.reason || "";
+        exportBox.replaceChildren();
+        const rowInfo = info.total_rows ? " · 원본 표 " + info.total_rows + "행이 파일에 들어가요" : "";
+        const statusText = info.can_export
+          ? "움직이는 HTML 준비됨 · 상태 " + info.state_count + "개" + (info.compact_time ? " (기간을 앞 절반/뒤 절반으로 줄였어요)" : "") + rowInfo
+          : (info.reason || "연결된 필터가 없어요.") + rowInfo;
+        exportBox.append(el("p", statusText, "data-hint"));
+        if ((info.controls || []).length && (!info.can_export || info.excluded_ids?.length || info.raw_states > info.max_states)) {
+          const list = el("div", undefined, "export-filters");
+          for (const c of info.controls) {
+            const lbl = el("label", c.name + " 제외 (전체로 고정)");
+            const chk = el("input");
+            chk.type = "checkbox";
+            chk.checked = excludedIds.includes(c.id);
+            chk.addEventListener("change", async () => {
+              if (chk.checked) excludedIds = [...new Set([...excludedIds, c.id])];
+              else excludedIds = excludedIds.filter(x => x !== c.id);
+              const nextInfo = await api("export-info", {without: excludedIds});
+              updateExportUI(nextInfo);
+            });
+            lbl.prepend(chk);
+            list.append(lbl);
+          }
+          exportBox.append(list);
+        }
+      };
+      updateExportUI(exportInfo);
       const s = result.summary || {};
       const d = result.diff || {};
       const pills = el("div", undefined, "spec-pills");
@@ -805,7 +849,7 @@ function createStudio({
         );
         blocks.push(warnBox);
       }
-      blocks.push(pills, pre);
+      blocks.push(exportBox, pills, pre);
       body.replaceChildren(...blocks);
     } catch (error) {
       body.replaceChildren(el("p", error.message || "설계서를 만들지 못했어요."));

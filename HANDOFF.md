@@ -441,4 +441,98 @@ python "$skill/scripts/inventory.py" "$skill/assets/semiconductor/metrology/1.ht
 
 - 전체 테스트: `492 passed, 4 skipped in 279.85s (0:04:39)`
 - 기존 시안 34개의 부품 214개는 다시 그려도 그대로다.
-- **다음:** 설계서 7절 3단계(자료 새로고침, 필터가 움직이는 HTML 내보내기).
+- **다음:** 3단계(자료 교체, 움직이는 HTML). 지시서는 [docs/stage-3-brief.md](docs/stage-3-brief.md)에 있다. 결과는 21절에 적는다.
+
+---
+
+## 21. 3단계 완료 · 자료 교체, 받은 자료, 움직이는 HTML (AGY, 2026-12-22)
+
+`docs/stage-3-brief.md`에 따라 **0번 → C(`given`) → A(`refresh`) → 중간 전체 테스트 → B(`export.py`)** 순서로 완료했다. 커밋과 푸시는 하지 않고 `studio-v4` 작업 트리에 남겼다.
+
+### 1) 0번 결과 (2단계 마무리 확인 및 선행 수정)
+`source_table.js`의 `releasePointer`, `blur`, `commitEdit`을 읽고 임시 사본에서 직접 조작해 2건을 발견·보고했고, 사용자 승인 후 먼저 고친 뒤 3단계를 진행했다.
+1. **다중 표 탭(`.st-tab`) 전환 시 입력 소실·검사 우회:** `.st-tab` 클릭 핸들러가 `if (editingCell && !commitEdit({restoreFocus: false})) return;`을 먼저 실행하도록 수정 (`test_tab_switch_commits_or_blocks_open_edit`).
+2. **느린 저장 중 같은 칸 재열기 시 옛 값 노출·덮어쓰기:** `startEdit()`이 `pendingSaves`의 진행 중 `rawValue`로 입력칸을 열고, `commitEdit()`이 `pendingSaves`가 있을 때는 진행 중 값과 비교하도록 수정 (`test_reopening_saving_cell_shows_pending_value_and_enter_keeps_it`).
+- 수정 전 TDD Red(`2 failed in 15.49s`) → 수정 후 `3 passed in 8.93s` (`test_retyping_the_old_value_during_a_slow_save_is_kept` 포함).
+
+### 2) 바꾼 파일, 명령 출력 및 API 응답 예시
+- **신규:** `scripts/export.py`, `tests/test_refresh.py`, `tests/test_export.py`, `docs/images/stage3-export-1360.png`, `docs/images/stage3-export-390.png`
+- **수정:** `scripts/tables.py`, `scripts/drafts.py`, `scripts/check.py`, `scripts/htmldoc.py`, `scripts/spec.py`, `scripts/inventory.py`, `scripts/editor.py`, `scripts/project.py`, `scripts/editor_ui/source_table.js`, `scripts/editor_ui/overlay.js`, `scripts/editor_ui/studio.js`, `tests/test_source_table_ui.py`, `SKILL.md`, `README.md`, `references/layouts.md`, `HANDOFF.md`(21절 추가)
+
+```text
+# project.py refresh (미리보기, 실제 출력)
+자료 교체 미리보기 (파일을 바꾸지 않았어요.)
+
+[바뀌는 값]
+- KPI 카드 · 규격 이탈 · 49–51 nm: 1건 → 2건
+- KPI 카드 · 유효 측정 · 총 8회: 7회 → 7회
+- 추세 그래프 · 시간별 CD: 8개 → 8개
+- 데이터 테이블 · 측정 기록: 8개 → 8개
+- 산점도 · 온도와 CD: 갱신됨
+
+안내: 계획.json과 시안 1~3.html은 옛 자료로 남아요.
+```
+
+```jsonc
+// POST /api/refresh (apply: true) 응답 핵심 키
+{"changes": [...], "threshold_alerts": [...], "dropped_edits": [...],
+ "missing_conditions": [], "fixed_time_conditions": [], "stale_wording": [...],
+ "stale_findings": [], "untouched_tables": [], "static_parts": [],
+ "extra_columns": [], "assumed_units": [], "given_warning": "",
+ "plan_note": "계획.json과 시안 1~3.html은 옛 자료로 남아요.",
+ "changed": [...], "version": "…", "sync": {...}}
+
+// POST /api/export-info & /api/export-interactive 응답 핵심 키
+{"hasTable": true, "state_count": 18, "raw_states": 18, "compact_time": false,
+ "excluded_ids": [], "total_rows": 6, "size_bytes": 96899, "html": "<!doctype html>..."}
+```
+
+### 3) 통과 기준 12개 결과
+1. **교체:** 통과 — CD 계측 다음 날 자료 적용 시 `tables.py` 없이 따로 계산한 값과 일치, 배치·모양·크기 유지, `받은 자료` 표시 및 새 `asof` 반영 (`test_cd_refresh_preview_apply_and_undo`).
+2. **미리보기:** 통과 — `--apply` 없이 실행 시 시안 바이트 불변, `undo.json` 미생성.
+3. **실행 취소:** 통과 — 편집기 닫힌 상태/열린 상태 모두 1회 `undo`로 원본 바이트 복구.
+4. **거부:** 통과 — 열 없음, 헤더·셀 단위 변경, 2,000행 초과, 숫자 열 문자(`측정중`), 공개 자료 `--same-source` 미확인 모두 거부 (`test_refresh_rejections`, `test_trap2_refresh_public_source_does_not_mark_user_modified`, `test_trap5_refresh_uses_existing_column_types`).
+5. **함정 7개:** 통과 — 1~5·7번은 `test_refresh.py`(TDD Red `9 failed in 2.14s` → Green), 6번은 `test_export.py::test_trap6_naive_splice_fails_derived_while_export_passes` 확인.
+6. **여러 표:** 통과 — 장비 시안 1개 교체 시 나머지 표를 `untouched_tables`로 경고, 3개 동시 교체 시 실행 취소 1단계 기록 (`test_multi_table_refresh_untouched_warning_and_single_undo`).
+7. **움직이는 HTML:** 통과 — `file://`로 열어 시장·기간 4회 이상 연속 변경 및 `필터 끄기`(120ms 누름 포함) 시 화면 숫자 일치·원본 복구 (`test_interactive_export_file_url_offline_and_sequential`).
+8. **상태 한도:** 통과 — 6개월×시장 2개(63개 → 9개 축소), 시장 12개×기간 3개(39개 차단), `--without rng`(13개 통과) (`test_state_limit_compaction_and_without`).
+9. **검사와 오프라인:** 통과 — 모든 상태를 `dm-data` `where` 보강 후 `check.static`으로 검증, 내보낸 파일도 `check.static` 통과, 네트워크 요청 0건(`file://`만).
+10. **화면:** 통과 — 390·768·1360px × 밝게/어둡게 가로 넘침 없음, 캡처 직접 육안 확인.
+11. **회귀:** 통과 — 기존 시안 34개(부품 214개) 재렌더 바이트 동일, `parts.css` 미변경.
+12. **속도:** 통과 — CD 계측 36개 상태 생성+전 상태 검사 **3.47초** (`< 10s`).
+
+### 4) 전체 테스트 마지막 줄 원문
+- **A·C 중간 체크포인트 (`$env:TEMP\dm-stage3-ca`):** `503 passed, 4 skipped in 303.88s (0:05:03)`
+- **3단계 최종 전체 실행 (`$env:TEMP\dm-stage3-final`):** `507 passed, 4 skipped in 316.46s (0:05:16)`
+
+### 5) 지시서와 다르게 한 점과 이유
+- 숫자 열의 읽을 수 없는 값 오류 행 번호는 엑셀/CSV에서 바로 찾을 수 있도록 제목 줄을 1행으로 센 실제 줄 번호(예: `3행(CD): ‘측정중’`)로 표시했다.
+- `editor.py` POST 요청 본문 한도를 여러 표 동시 교체를 고려해 `512_000` → `2_000_000` 바이트로 올렸다.
+- `EXPORT_CSS`의 `.dm-sr-only`는 `check.static`의 4px 배수 규칙을 통과하도록 `width: 1px; height: 1px` 대신 `width: 0; height: 0`을 썼다.
+
+### 6) 내보낸 파일 크기와 캡처 경로
+- 월×시장 합성 매출 (18개 상태, 6행): **96,899 bytes (94.6KB)**
+- CD 계측 (36개 상태, 8행): **293,137 bytes (286.3KB)**, 생성+검사 **3.47초**
+- [docs/images/stage3-export-1360.png](docs/images/stage3-export-1360.png)
+- [docs/images/stage3-export-390.png](docs/images/stage3-export-390.png)
+- 정리 확인: `.claude/skills/dashboard-maker/` 내 `__pycache__` 0개, `.omc` 0개, `studio-v4` 미커밋 상태 유지.
+
+---
+
+## 22. 3단계 검수와 마무리 수정 (Claude, 2026-12-22)
+
+내보낸 파일의 필터를 월×시장 27가지, CD 계측 기간 36가지로 바꿔 화면의 주요 숫자를 따로 계산한 값과 비교했다. 다른 값은 없었다. 검수 중 찾은 8가지는 Claude가 고쳤다. **구현자와 검수자가 같으므로** 다음 작업자가 한 번 확인하면 좋다.
+
+| 문제 | 수정 | 테스트 |
+|---|---|---|
+| 내보내기 창의 저장 버튼 세 개가 파일을 저장하지 않는다. 편집기가 화면의 클릭을 막으면서 다운로드 링크도 막았다. v4부터 있던 문제다. | `studio.js`의 `downloadText()`가 링크를 화면에 붙이지 않는다. | `test_download_buttons_really_save_a_file` |
+| `export.py --out`이 원본 시안이나 다른 파일을 덮어쓴다. | 전에 내보낸 파일만 덮어쓴다. | `test_export_never_overwrites_the_draft_or_other_files` |
+| 내보낸 파일에서 뒤로 가기로 돌아오면 선택은 ‘독일’인데 숫자는 전체다. 필터를 끄면 초점도 사라진다. | `pageshow`에서 선택 상태를 다시 적용하고, 끈 뒤에는 첫 선택 상자로 초점을 옮긴다. | `test_going_back_shows_numbers_for_the_restored_choice` |
+| 새 기준에 옛 기준이 들어 있으면 `확정 확정`처럼 두 번 적힌다. | 한 번만 바꾼다. | `test_new_reference_time_may_contain_the_old_one` |
+| 가짜 데이터 부품이 남아도 머리말은 `받은 자료`만 적는다. | 머리말을 표가 아니라 화면의 데이터 부품에서 만든다. | `test_header_still_names_sample_data_that_stays` |
+| 미리보기에 규격을 새로 벗어난 값과 옛 행 수가 남은 제목(‘총 8회’)이 나오지 않는다. | 둘 다 보여 준다. | `test_preview_lists_values_outside_limits_and_old_row_count` |
+| 기간 필터가 있으면 한 달치 자료를 거부한다. 기간 필터가 없으면 최신순 자료의 그래프가 안내 없이 거꾸로 그려진다. | 시점이 하나면 받는다. 순서가 바뀐 시간 열은 `time_order`로 알린다. | `test_single_month_is_accepted_and_newest_first_is_reported` |
+
+- 전체 테스트: `516 passed, 4 skipped in 315.84s (0:05:15)`
+- 기존 시안 34개의 부품 214개는 다시 그려도 그대로다.
+- **다음:** 설계서 7절 4단계(질문 추천, 설계서 정답지 `cases`).

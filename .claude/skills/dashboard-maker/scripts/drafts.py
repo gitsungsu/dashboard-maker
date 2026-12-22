@@ -90,8 +90,11 @@ def validate(plan):
     for item in data.values():
         text_fields(item, ("name", "unit", "shape", "asof"))
         if "source" in item:
+            require(not item.get("given"), "공개 자료 출처(source)와 받은 자료(given)는 함께 쓸 수 없어요.")
             text_fields(item["source"], ("name", "url", "license", "method"))
             require(item["source"]["url"].startswith("https://"), "공개 자료의 출처 주소를 적어 주세요.")
+        if "given" in item:
+            require(isinstance(item["given"], bool), "given 값은 참/거짓으로 적어 주세요.")
         require(isinstance(item.get("sample"), dict) and item["sample"], "데이터 예시를 적어 주세요.")
         shape = item["shape"]
         field = "value" if shape == "single" else shape
@@ -146,6 +149,8 @@ def values_for(key, item):
               "shape": item["shape"], "asof": item["asof"], "fake": True}
     if item.get("source"):
         values.update(fake=False, source=item["source"])
+    elif item.get("given"):
+        values.update(fake=False, given=True)
     if item.get("target") is not None:
         values["target"] = item["target"]
     if item.get("limits") is not None:
@@ -240,7 +245,12 @@ def draft_page(plan, draft):
         fields = dict(part.get("fields", {}))
         fields.setdefault("title", values.get("label", plan["name"] if kind["kind"] == "header" else kind["name"]))
         if key:
-            origin = "공개 자료 · " + values["source"]["name"] if not values["fake"] else "가짜 데이터"
+            if not values["fake"] and values.get("source"):
+                origin = "공개 자료 · " + values["source"]["name"]
+            elif not values["fake"] and values.get("given"):
+                origin = "받은 자료"
+            else:
+                origin = "가짜 데이터"
             fields["asof"] = f"{origin} · 단위 {values['unit']} · 기준 {values['asof']}"
             fields["asof"] = tables.note_excluded(fields["asof"], values.get("excluded"))
             text = tables.comparison(data, data["items"][key], values["unit"]) if data and key in data["items"] else None
@@ -250,8 +260,10 @@ def draft_page(plan, draft):
                 fields.setdefault("delta", f"목표 {values['target']}{values['unit']}" if "target" in values else "")
         if kind["kind"] == "header":
             asof = ", ".join(dict.fromkeys(item["asof"] for item in plan["data"].values()))
-            origins = dict.fromkeys("공개 자료" if item.get("source") else "가짜 데이터"
-                                    for item in plan["data"].values())
+            origins = dict.fromkeys(
+                "공개 자료" if item.get("source") else ("받은 자료" if item.get("given") else "가짜 데이터")
+                for item in plan["data"].values()
+            )
             fields["asof"] = f"{' / '.join(origins)} · 단위 항목별 표시 · 기준 {asof}"
         w, h = part["size"]["columns"], part["size"]["rows"]
         style = f"grid-column: span {w}; grid-row: span {h}"

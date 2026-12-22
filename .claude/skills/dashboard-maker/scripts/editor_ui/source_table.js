@@ -296,9 +296,14 @@ function createSourceTable({
     editingCell = null;
     const key = cellKeyOf(table, row, colDef.key);
     failedCells.delete(key);
-    // While a save is in flight, `original` is older than the value being written.
-    if (!pendingSaves.has(key) && (parsed.value === original || (parsed.value === null && (original === null || original === undefined)))) {
-      restoreCellDisplay(td, original, table, row, colDef.key);
+    // While a save is in flight, compare against the pending value being written so Enter without edits is a no-op,
+    // while explicitly typing back the old value still enqueues a new save.
+    const pending = pendingSaves.get(key);
+    const unchanged = pending
+      ? (parsed.value === pending.value || (parsed.value === null && (pending.value === null || pending.value === undefined)))
+      : (parsed.value === original || (parsed.value === null && (original === null || original === undefined)));
+    if (unchanged) {
+      restoreCellDisplay(td, pending ? pending.value : original, table, row, colDef.key);
       if (restoreFocus) focusGridCell(row, colIdx);
       return true;
     }
@@ -337,12 +342,22 @@ function createSourceTable({
       if (!ok) return;
     }
     pendingFocusCell = null;
-    const failInfo = failedCells.get(cellKeyOf(tableKey, rowIdx, colDef.key));
+    const cellKey = cellKeyOf(tableKey, rowIdx, colDef.key);
+    const failInfo = failedCells.get(cellKey);
     if (failInfo) {
       mountEditInput(td, tableKey, rowIdx, colDef, rawVal, {
         initialValue: failInfo.rawValue,
         selectAll: true,
         errorText: failInfo.error,
+        focus: true,
+      });
+      return;
+    }
+    const pendingInfo = pendingSaves.get(cellKey);
+    if (pendingInfo) {
+      mountEditInput(td, tableKey, rowIdx, colDef, rawVal, {
+        initialValue: pendingInfo.rawValue,
+        selectAll: true,
         focus: true,
       });
       return;
@@ -414,6 +429,8 @@ function createSourceTable({
       for (const key of tableKeys) {
         const t = data.tables[key];
         const tab = button(t.name, () => {
+          if (key === activeTable) return;
+          if (editingCell && !commitEdit({restoreFocus: false})) return;
           activeTable = key;
           shownRows = PAGE_SIZE;
           focusCoord = {row: 0, col: 0};

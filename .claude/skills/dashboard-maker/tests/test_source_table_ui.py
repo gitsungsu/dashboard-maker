@@ -1092,3 +1092,63 @@ def test_retyping_the_old_value_during_a_slow_save_is_kept(page, make_server):
     page.keyboard.press("Escape")
     playwright.expect(page.locator(".wb-step")).to_have_text("3/3")
     assert tables.load(Document(read(path)))["tables"]["cd"]["rows"][0][1] == 50.1
+
+
+# --- Stage 3 Step-0 Bug Fixes ---
+def test_tab_switch_commits_or_blocks_open_edit(page, make_server):
+    expect = playwright.expect
+    for hold in (0, 120):
+        srv, path = make_server(read(YIELD), f"yield_tab_{hold}.html")
+        page.set_viewport_size({"width": 1360, "height": 860})
+        page.goto(srv.origin + "/?token=" + srv.token)
+        page.locator(".wb-table-btn").click()
+        cell = page.locator('td[data-row="0"][data-col-idx="1"]')
+        tkey = cell.get_attribute("data-table")
+        cell.click(delay=20)
+        page.keyboard.press("Control+a")
+        page.keyboard.type("480", delay=15)
+        page.locator(".st-tab").nth(1).click(delay=hold)
+        expect(page.locator(".wb-step")).to_have_text("2/2")
+        assert tables.load(Document(read(path)))["tables"][tkey]["rows"][0][1] == 480
+
+    # Invalid input blocks tab switch and keeps error visible
+    srv, path = make_server(read(YIELD), "yield_tab_invalid.html")
+    page.goto(srv.origin + "/?token=" + srv.token)
+    page.locator(".wb-table-btn").click()
+    cell = page.locator('td[data-row="0"][data-col-idx="1"]')
+    cell.click(delay=20)
+    page.keyboard.press("Control+a")
+    page.keyboard.type("오십", delay=15)
+    page.locator(".st-tab").nth(1).click(delay=120)
+    expect(page.locator(".st-tab").nth(0)).to_have_attribute("aria-selected", "true")
+    expect(page.locator(".st-err")).to_be_visible()
+    expect(page.locator(".st-input")).to_have_value("오십")
+
+
+def test_reopening_saving_cell_shows_pending_value_and_enter_keeps_it(page, make_server):
+    srv, path = make_server(read(METRO), "cd_reopen_saving.html")
+    orig_api = srv.editor.api
+
+    def slow(action, data):
+        if action == "rebind":
+            time.sleep(0.5)
+        return orig_api(action, data)
+
+    srv.editor.api = slow
+    page.set_viewport_size({"width": 1360, "height": 860})
+    page.goto(srv.origin + "/?token=" + srv.token)
+    expect = playwright.expect
+
+    page.locator(".wb-table-btn").click()
+    c0 = page.locator('td[data-row="0"][data-col="cd"]')
+    c0.click(delay=20)
+    page.keyboard.press("Control+a")
+    page.keyboard.type("50.4", delay=10)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(80)
+    c0.click(delay=20)
+    expect(page.locator(".st-input")).to_have_value("50.4")
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(900)
+    expect(page.locator(".wb-step")).to_have_text("2/2")
+    assert tables.load(Document(read(path)))["tables"]["cd"]["rows"][0][1] == 50.4

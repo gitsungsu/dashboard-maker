@@ -20,7 +20,9 @@
   const html = "html:has(> dashboard-maker-editor";
   const editorStyle = el("style",
     html + "[data-docked]){padding-right:calc(min(358px,34vw) + 24px)!important;padding-top:52px!important}" +
-    html + "[data-sheet]){padding-bottom:calc(min(56vh,500px) + 64px)!important}");
+    html + "[data-sheet]){padding-bottom:calc(min(56vh,500px) + 64px)!important}" +
+    ".dm-filter-note{margin:8px 0 0;padding:4px 8px;border-radius:8px;font-size:12px;color:light-dark(#8a4509,#f4bd80);background:light-dark(#fff3df,#3a2c18)}" +
+    ".dm-filter-error{margin:8px 0 0;padding:4px 8px;border-radius:8px;font-size:12px;color:light-dark(#a12828,#f3a1a1);background:light-dark(#fceaea,#3b2325)}");
   editorStyle.setAttribute("data-dm-editor-style", "true");
   document.head.append(editorStyle);
   const key = "dashboard-maker:" + location.pathname;

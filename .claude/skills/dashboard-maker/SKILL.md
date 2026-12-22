@@ -26,6 +26,8 @@ $명령 = Join-Path $스킬 'scripts'
 | 부품 바꿔줘, 이 그래프 이름이 뭐야 | 말로 찾으면 용어 검색을 하고, 화면에 보여 확인하라. |
 | 메모 적용해줘 | 열린 메모를 읽고 고른 부품만 바꿔라. |
 | 확정해줘, 설계서 뽑아줘 | 선택한 화면을 검사하고, 확정할 뜻이면 설계서를 만들어라. |
+| 다음 달 자료로 바꿔줘, 자료 교체해줘 | `project.py refresh`로 **미리보기를 먼저 보여 주고** 사용자 확인을 받은 뒤에만 `--apply`로 적용하라. |
+| 움직이는 HTML로 내보내줘 | `export.py` 또는 편집기 `설계서·내보내기`의 `움직이는 HTML`로 오프라인 필터 파일을 만들어라. |
 
 ## 필요한 참고 파일
 
@@ -146,7 +148,12 @@ python "$명령/check.py" "$시안" --json
 ```powershell
 python "$명령/project.py" confirm
 python "$명령/spec.py" verify "$폴더/설계서.json" "$시안"
+python "$명령/project.py" refresh "$폴더/새자료.csv" --asof '12월 17일 06:00~13:00' --given          # 미리보기
+python "$명령/project.py" refresh "$폴더/새자료.csv" --asof '12월 17일 06:00~13:00' --given --apply  # 확인 후 적용
+python "$명령/export.py" "$시안" --out "$폴더/움직이는 시안.html"
 ```
+
+사용자가 “다음 달 자료로 바꿔줘”처럼 자료 교체를 요청하면 반드시 `--apply` 없이 **미리보기를 먼저 보여 주고**, 바뀌는 값·목표/규격 변화·버려지는 손 수정·없는 조건 값을 사용자가 확인한 뒤 `--apply`로 적용하라. 실제 받은 자료는 `tables.py import --given` 또는 `project.py refresh --given`으로 `받은 자료`로 표시한다. `source`와 `given`은 함께 쓸 수 없다.
 
 확정 파일에서 설계서만 다시 만들 때는 아래 명령을 써라.
 

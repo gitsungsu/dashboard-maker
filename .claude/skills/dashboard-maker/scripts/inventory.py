@@ -30,7 +30,7 @@ def display_mismatch(meta, fields, values):
     stored_unit = str(values.get("unit") or "").strip()
     shown_unit = str(fields.get("unit", stored_unit)).strip()
     if actual_num is None:
-        value_diff = shown_raw not in {"값 없음", "-", "—", "–", ""}
+        value_diff = shown_raw not in {"값 없음", "해당 자료 없음", "-", "—", "–", ""}
         stored_text = "값 없음"
     else:
         stored_text = charts.fmt(actual_num)
@@ -357,6 +357,7 @@ def inventory(doc):
             item.update(title=title, current=meta["kind"], shape=meta["shape"], key=values.get("item"),
                         asof=str(values.get("asof") or fields.get("asof", ""))[:100],
                         sample=bool(values.get("fake") or "가짜 데이터" in fields.get("asof", "")),
+                        given=bool(values.get("given") and not values.get("fake")),
                         user_modified=bool(values.get("user_modified")))
             fp = series_fingerprint(meta["shape"], values)
             if fp:

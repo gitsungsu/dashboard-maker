@@ -88,6 +88,7 @@ def collect(path, source, decisions=None):
                       "data": {"name": values.get("label", fields.get("title", node.name)), "unit": values.get("unit"),
                                "shape": definition["shape"], "target": values.get("target"), "limits": values.get("limits"),
                                "asof": values.get("asof", fields.get("asof", "")), "fake": bool(values.get("fake") or "가짜 데이터" in fields.get("asof", "")),
+                               "given": bool(values.get("given") and not values.get("fake")),
                                "user_modified": bool(values.get("user_modified")),
                                "sample": {key: values[key] for key in ("value", "series", "rows", "matrix", "points", "events") if key in values}},
                       "states": states, "interactions": view_behavior(doc, node),
@@ -180,7 +181,7 @@ def markdown(spec):
             limits = data["limits"] if data["limits"] is not None else "없음"
             out += [f"- 데이터 · {data['name']} · 단위 {data['unit'] or '기록 없음'} · 형식 {shape}",
                     f"- 기준과 한계 · {data['asof'] or '기록 없음'} · 목표 {target} · 한계 {limits}",
-                    f"- 예시 값{' (가짜 데이터)' if data['fake'] else ''} · {sample}"]
+                    f"- 예시 값{' (가짜 데이터)' if data['fake'] else (' (받은 자료)' if data.get('given') else '')} · {sample}"]
             if p.get("formula"):
                 out.append(f"- 계산식 · {p['formula']}")
             if p["values"].get("detached"):

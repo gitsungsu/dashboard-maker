@@ -189,7 +189,7 @@ def field_text(doc, field, part):
     return collect(field).strip() if field is not None else ""
 
 
-def label_checks(unit, fields, source=None):
+def label_checks(unit, fields, source=None, given=False):
     asof = " ".join(fields.get("asof", "").split())
     if unit != "단위 없음" and (not unit or not (
             fields["unit"].strip() if "unit" in fields else re.search(r"(?:^|[·\s])단위\s*:?\s*([^·\s:]+)", asof))):
@@ -199,6 +199,9 @@ def label_checks(unit, fields, source=None):
     if isinstance(source, dict) and source.get("url") and source.get("name"):
         if "공개 자료" not in asof or str(source["name"]) not in asof:
             yield "source"
+    elif given:
+        if not re.search(r"받은\s+자료", asof):
+            yield "fake"
     elif not re.search(r"가짜\s+데이터", asof):
         yield "fake"
 
@@ -330,8 +333,14 @@ def static(source):
         if definition["shape"] != "none":
             fields = {name: field_text(doc, item, node)
                       for name, item in doc.own_fields(node).items() if name in {"unit", "asof"}}
-            for rule in label_checks(str(values.get("unit") or "").strip(), fields, values.get("source")):
-                add(rule, node)
+            is_given = bool(values.get("given") and not values.get("fake"))
+            if isinstance(values.get("source"), dict) and values.get("given"):
+                add("contract", node, detail="공개 자료 출처(source)와 받은 자료(given)는 함께 쓸 수 없어요.")
+            for rule in label_checks(str(values.get("unit") or "").strip(), fields, values.get("source"), given=is_given):
+                if rule == "fake" and is_given:
+                    add(rule, node, detail="값의 기준 줄에 ‘받은 자료’를 적어 주세요.")
+                else:
+                    add(rule, node)
             mm = inventory.display_mismatch(definition, full_fields, values)
             if mm:
                 add("mismatch", node,
@@ -346,7 +355,7 @@ def static(source):
                 first, expected = shared.setdefault(key, (node, numbers))
                 if numbers != expected:
                     add("shared", node, detail=f"‘{first.name}’({first.attrs['data-slot']})과 비교해 맞는 값으로 고쳐 주세요.")
-            if isinstance(values.get("source"), dict) and not values.get("fake"):
+            if (isinstance(values.get("source"), dict) or is_given) and not values.get("fake"):
                 has_public = True
             if bool(values.get("fake") or "가짜 데이터" in fields.get("asof", "")):
                 sample_nodes.append(node)
@@ -395,7 +404,7 @@ def render_checks(source):
         if definition and definition["shape"] != "none":
             try:
                 _, values = parts.data(doc, node)
-                units[key] = str(values.get("unit") or "").strip(), values.get("source")
+                units[key] = str(values.get("unit") or "").strip(), values.get("source"), bool(values.get("given") and not values.get("fake"))
             except (ValueError, TypeError, AttributeError):
                 continue
     output = {}
@@ -418,8 +427,8 @@ def render_checks(source):
                     page.emulate_media(color_scheme=theme, reduced_motion="reduce")
                     page.set_content(safe, wait_until="domcontentloaded", timeout=5000)
                     rendered, labels = page.evaluate(js)
-                    for part_id, (unit, origin) in units.items():
-                        rendered.extend((rule, part_id) for rule in label_checks(unit, labels.get(part_id, {}), origin))
+                    for part_id, (unit, origin, is_given) in units.items():
+                        rendered.extend((rule, part_id) for rule in label_checks(unit, labels.get(part_id, {}), origin, given=is_given))
                     for rule, part_id in rendered:
                         key = (rule, part_id)
                         output.setdefault(key, []).append(f"{width}px {label}")

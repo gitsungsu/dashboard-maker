@@ -44,9 +44,9 @@
 
 [데이터 분석 패널 보기](docs/images/editor-data.png) · [시안 믹스 화면 보기](docs/images/editor-mix.png) · [추천 시안 준비 방법](.claude/skills/dashboard-maker/references/editor-ideas.md)
 
-## Dashboard Studio Pro (v5 · 2단계)
+## Dashboard Studio Pro (v5 · 3단계)
 
-새로고침 없는 실시간 편집(`applyLiveSync`), 하단 **원본 표 패널**과 행 강조(`trace`), **움직이는 필터**(`connect`/`view`), 원본 표 칸 기반 **가정 실험**, 데이터·화면 일관성 검증, 질문·근거 중심 추천 시안, 기존 데이터 우선 부품 연결을 모두 갖춘 로컬 오프라인 스튜디오입니다.
+새로고침 없는 실시간 편집(`applyLiveSync`), 하단 **원본 표 패널**과 행 강조(`trace`), **움직이는 필터**(`connect`/`view`), **자료 교체**(`project.py refresh`), **움직이는 HTML 내보내기**(`export.py`), **받은 자료 표시**(`given`), 원본 표 칸 기반 **가정 실험**, 데이터·화면 일관성 검증, 질문·근거 중심 추천 시안, 기존 데이터 우선 부품 연결을 모두 갖춘 로컬 오프라인 스튜디오입니다.
 
 | 스튜디오 작업 막대 · 격자 가이드 · 미니 툴바 | 32종 시각 부품 창고 |
 |---|---|
@@ -62,7 +62,7 @@
 - **구조화 데이터 편집기 (`set_data`)**: `single`·`series`·`rows`·`points`·`events` 데이터를 표에서 바로 수정하고 실시간 SVG/표를 다시 그립니다.
 - **이중 엔진 품질 검사 & 1클릭 자동 보정 (`autofix`)**: 정적(`check.py`) + 실시간 브라우저(`render_checks.js`) 검사를 통합하고, 이모지 제거·`min-height` 4px 스냅·충돌 강조색 복원을 한 번에 보정합니다.
 - **시안 믹스 2.0 & 6종 WCAG 테마**: **나란히 비교**(원본 vs 새 조합)와 `태블릿 768px`/`휴대폰 390px` 미리보기, 6종 분위기 팔레트(`cool`·`warm`·`ink`·`forest`·`slate`·`plum`)와 3종 간격 전환을 지원합니다.
-- **설계서·내보내기**: 변경 요약(단계·추가·삭제), 마크다운 복사, `설계서.md` 다운로드, 편집기 코드가 없는 **깨끗한 HTML** 다운로드를 지원합니다.
+- **설계서·내보내기**: 변경 요약(단계·추가·삭제), 마크다운 복사, `설계서.md` 다운로드, 편집기 코드가 없는 **깨끗한 HTML**, 필터가 오프라인(`file://`)으로 움직이는 **움직이는 HTML**(`export.py`, 최대 36개 상태·5MB) 다운로드를 지원합니다.
 - 단축키: `Ctrl+K`(빠른 찾기), `Ctrl+Z`/`Ctrl+Y`(실행 취소/다시 실행), `Ctrl+Enter`(메모 저장), `Shift+클릭`(다중 선택), 더블클릭(인라인 글자 편집).
 
 ## 원본 표에서 계산하는 시안
@@ -137,7 +137,7 @@ python ".claude/skills/dashboard-maker/scripts/editor.py" open "대시보드 시
 python -m pytest .claude/skills/dashboard-maker/tests
 ```
 
-GitHub에는 용어 데이터 원본 파일을 올리지 않았습니다. 그래서 그 파일을 비교하는 테스트 1개는 건너뜁니다. 현재 저장소 기준 450개가 통과하고 4개는 건너뜁니다(요소 도감 원본 1개, 용어 데이터 원본 1개, React 19/Vite 픽스처 2개).
+GitHub에는 용어 데이터 원본 파일을 올리지 않았습니다. 그래서 그 파일을 비교하는 테스트 1개는 건너뜁니다. 현재 저장소 기준 516개가 통과하고 4개는 건너뜁니다(요소 도감 원본 1개, 용어 데이터 원본 1개, React 19/Vite 픽스처 2개).
 
 ## 출처
 

@@ -66,3 +66,16 @@ python "$명령/tables.py" set "$폴더/시안.html" cd 7 CD 50.5
 ~~~
 
 편집기에서 선택지를 바꾸면 `view` API가 메모리에서만 다시 계산하며 파일과 실행 취소 기록은 바뀌지 않습니다. 다른 표에는 이름과 종류가 같은 열이 있을 때만 적용되고, 없으면 부품에 적용 안 됨 안내가 표시됩니다.
+
+### 자료 교체 (`refresh`), 받은 자료 (`given`), 움직이는 HTML (`export.py`)
+
+~~~powershell
+python "$명령/tables.py" import "$폴더/측정.csv" --grain '시각별 측정 1회' --asof '12월 17일' --given --out "$폴더/표.json"
+python "$명령/project.py" refresh "$폴더/새자료.csv" --asof '12월 17일 06:00~13:00' --given
+python "$명령/project.py" refresh "$폴더/새자료.csv" --asof '12월 17일 06:00~13:00' --given --apply
+python "$명령/export.py" "$폴더/시안.html" --out "$폴더/움직이는 시안.html"
+~~~
+
+- **받은 자료(`given: true`)**: 공개 자료(`source`)가 아니면서 사용자가 건넨 실제 자료는 `--given`으로 표시해 기준 줄에 `받은 자료`를 적습니다. `source`와 `given`은 함께 쓸 수 없습니다.
+- **자료 교체(`refresh`)**: 기존 열의 `key`·종류·단위·규격·`additive`를 유지한 채 새 CSV를 읽고, 미리보기로 바뀌는 값·목표/규격 변화·버려지는 손 수정·없는 조건 값을 확인한 뒤 `--apply`로 한 단계에 적용합니다(실행 취소 한 번으로 복원).
+- **움직이는 HTML(`export.py`)**: 연결된 필터 조합(최대 36개, 초과 시 기간을 `앞 절반`/`뒤 절반`으로 축소)을 `tables.view()`로 미리 그려 `<script id="dm-views" type="application/json">`에 넣습니다. 각 상태는 `dm-data`에 같은 `where` 조건을 더해 `check.static`으로 검사하며, 완성 파일이 5MB를 넘거나 검사에 실패하면 멈춥니다.

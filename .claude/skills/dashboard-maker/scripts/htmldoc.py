@@ -300,9 +300,11 @@ STYLE_RULES = {
 }
 
 
-def data_fragment(doc, node, new_values, extra_fields, *, mark_modified=True):
+def data_fragment(doc, node, new_values, extra_fields, *, mark_modified=True, track_provenance=None):
     """Redraw one part with new data, keeping its style, wording, provenance, and nested parts."""
     import parts
+    if track_provenance is None:
+        track_provenance = mark_modified
     source = doc.source
     newline = "\r\n" if "\r\n" in source and source.count("\r\n") == source.count("\n") else "\n"
     fields, old_values = parts.data(doc, node)
@@ -341,7 +343,15 @@ def data_fragment(doc, node, new_values, extra_fields, *, mark_modified=True):
     new_asof = str(new_values.get("asof") or "")
     if "asof" in new_fields and old_asof and new_asof and old_asof != new_asof:
         new_fields["asof"] = new_fields["asof"].replace(old_asof, new_asof)
-    if mark_modified and data_changed and not old_values.get("fake") and isinstance(old_values.get("source"), dict):
+    if "asof" in new_fields and old_values.get("user_modified") and not new_values.get("user_modified") and not track_provenance:
+        if "공개 자료 기반 · 사용자 수정 · " in new_fields["asof"]:
+            new_fields["asof"] = new_fields["asof"].replace("공개 자료 기반 · 사용자 수정 · ", "공개 자료 · ", 1)
+        elif "공개 자료 기반 · 사용자 수정" in new_fields["asof"]:
+            new_fields["asof"] = new_fields["asof"].replace("공개 자료 기반 · 사용자 수정", "공개 자료", 1)
+    if "asof" in new_fields and new_values.get("given") and not new_values.get("fake"):
+        if "가짜 데이터" in new_fields["asof"]:
+            new_fields["asof"] = new_fields["asof"].replace("가짜 데이터", "받은 자료", 1)
+    if track_provenance and data_changed and not old_values.get("fake") and isinstance(old_values.get("source"), dict):
         new_values["source"] = old_values["source"]
         new_values["fake"] = False
         new_values["user_modified"] = True
@@ -416,7 +426,7 @@ def edit(source, operation, target, **args):
         fields, old_values = parts.data(doc, node)
         meta = parts.catalog()[node.attrs["data-part"]]
         new_values = dict(raw_values)
-        for keep_key in ("item", "label", "shape", "fake", "source", "limits", "user_modified", "delta_basis",
+        for keep_key in ("item", "label", "shape", "fake", "given", "source", "limits", "user_modified", "delta_basis",
                          "excluded", "detached"):
             if keep_key in old_values and keep_key not in new_values:
                 new_values[keep_key] = old_values[keep_key]
@@ -492,6 +502,8 @@ def edit(source, operation, target, **args):
                     if values.get("source") and not values.get("fake"):
                         prefix = "공개 자료 기반 · 사용자 수정" if values.get("user_modified") else "공개 자료"
                         origin = f"{prefix} · {values['source'].get('name', '')}".strip(" ·")
+                    elif values.get("given") and not values.get("fake"):
+                        origin = "받은 자료"
                     else:
                         origin = "가짜 데이터"
                     fields["asof"] = f"{origin} · 단위 {values.get('unit') or '항목'} · 기준 {values.get('asof') or ''}".strip(" ·")

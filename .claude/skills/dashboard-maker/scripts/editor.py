@@ -249,6 +249,8 @@ class Editor:
         self.journal = self.folder / "undo.json"
         self.lock = threading.RLock()
         source = read(draft)
+        if 'id="dm-views"' in source:
+            raise ValueError("필터가 움직이는 내보낸 파일이에요. 편집하려면 원래 시안(시안.html)을 열어 주세요.")
         Document(source)
         self.state = unpack(load_json(self.journal, {"snapshots": [source], "labels": ["처음 상태"],
                                                      "index": 0, "external": 0}))
@@ -281,6 +283,7 @@ class Editor:
             "remove": f"부품 빼기 · {name}",
             "layout": "추천 배치 적용",
             "rebind": "원본 표 수정",
+            "refresh": "자료 교체",
             "detach": f"원본 표와 연결 끊기 · {name}",
             "connect": f"필터 연결 · {name}",
             "theme": f"테마 · {name}",
@@ -395,6 +398,7 @@ class Editor:
                         "unit": str(vals.get("unit") or ""),
                         "summary": p_inv.get("summary", ""),
                         "sample": bool(vals.get("fake") or "가짜 데이터" in flds.get("asof", "")),
+                        "given": bool(vals.get("given") and not vals.get("fake")),
                         "source": vals["source"].get("name") if isinstance(vals.get("source"), dict) else None,
                         "user_modified": bool(vals.get("user_modified")),
                         "compatible_kinds": compatible,
@@ -455,6 +459,17 @@ class Editor:
                         "formula": tables.explain(stored, links[data["id"]])}
             if action == "view":
                 return tables.view(self.source, data.get("filters", []))
+            if action == "export-info":
+                import export
+                stored = tables.load(doc)
+                if not stored:
+                    return {"hasTable": False, "can_export": False, "reason": "이 시안에는 원본 표가 없어요.", "controls": [], "total_rows": 0}
+                plan = export.plan_states(doc, stored, without=data.get("without", ()))
+                return {"hasTable": True, **{k: v for k, v in plan.items() if k != "combinations"}}
+            if action == "export-interactive":
+                import export
+                html, info = export.build_interactive(self.source, without=data.get("without", ()))
+                return {"html": html, **info}
             if action == "part":
                 node = doc.parts[data["id"]]
                 fields, values = parts.data(doc, node)
@@ -536,6 +551,17 @@ class Editor:
             elif action == "rebind":
                 source, changed = tables.set_cells(self.source, data["edits"])
                 result = {"name": "원본 표", "selected": data.get("selected"), "changed": changed}
+            elif action == "refresh":
+                do_apply = bool(data.get("apply", True))
+                source, preview = tables.refresh_draft(
+                    self.source, data["files"],
+                    asof=data.get("asof"), given=bool(data.get("given")),
+                    same_source=bool(data.get("same_source")), force=bool(data.get("force")),
+                    apply_changes=do_apply, by=data.get("by", ()), sums=data.get("sums", ()),
+                )
+                if not do_apply:
+                    return {**preview, "version": version}
+                result = {**preview, "name": "자료 교체", "selected": data.get("selected")}
             elif action == "connect":
                 source, result = tables.connect_control(self.source, data["id"], data.get("table"), data.get("column"))
             elif action == "detach":
@@ -617,7 +643,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.json(403, {"error": "편집기 주소를 다시 열어 주세요."})
                     return
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 512_000:
+                if not 0 < size <= 2_000_000:
                     raise ValueError("보낼 내용이 너무 길거나 비어 있어요.")
                 if self.headers.get_content_type() != "application/json":
                     raise ValueError("보낸 내용을 읽을 수 없어요.")
