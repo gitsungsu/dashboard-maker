@@ -122,11 +122,19 @@ def measure(table, rows, rule):
     rows = select(table, rule.get("where", []), rows)
     factor = rule.get("scale", 1)
     require(charts.number(factor) is not None, "배율은 숫자로 적어 주세요.")
+    paired = "blank" in rule
+    if paired:
+        require(op == "ratio" and rule["blank"] == "pair" and all(
+            isinstance(rule.get(k), dict) and rule[k].get("op") == "sum" and not rule[k].get("where") for k in ("num", "den")),
+            "빈칸 있는 행 제외는 조건 없는 합계끼리 나누는 비율에만 쓸 수 있어요.")
+        cells = [index(table, rule[k].get("col")) for k in ("num", "den")]
+        complete = [r for r in rows if all(table["rows"][r][at] is not None for at in cells)]
+        left_out, rows = len(rows) - len(complete), complete
     if op == "rows":
         return len(rows), 0
     if op == "ratio":
         (top, skipped_top), (bottom, skipped_bottom) = (measure(table, rows, rule.get(k)) for k in ("num", "den"))
-        skipped = max(skipped_top, skipped_bottom)
+        skipped = left_out if paired else max(skipped_top, skipped_bottom)
         return (None if top is None or not bottom else parts.whole(round(top / bottom * factor, 10))), skipped
     require(op in SIMPLE, f"‘{op}’ 계산은 쓸 수 없어요.")
     c, at = column(table, rule.get("col")), index(table, rule.get("col"))
@@ -252,6 +260,8 @@ def explain(data, item):
         op, scope = rule["op"], conditions(rule.get("where", []))
         if op == "ratio":
             body = f"{text(rule['num'])} ÷ {text(rule['den'])}"
+            if rule.get("blank") == "pair":
+                body = f"({body} · 빈칸 있는 행 제외)"
         elif op == "rows":
             body = "행 수"
         else:

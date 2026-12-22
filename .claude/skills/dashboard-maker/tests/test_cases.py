@@ -73,6 +73,13 @@ def _indep_measure(table, rows, rule):
     factor = rule.get("scale", 1)
     if op == "rows":
         return len(rows), 0
+    if op == "ratio" and rule.get("blank") == "pair":
+        a, b = _indep_col_idx(table, rule["num"]["col"]), _indep_col_idx(table, rule["den"]["col"])
+        pairs = [(table["rows"][r][a], table["rows"][r][b]) for r in rows]
+        full = [(x, y) for x, y in pairs if x is not None and y is not None]
+        bottom = sum(y for _, y in full)
+        value = _indep_whole(round(sum(x for x, _ in full) / bottom * factor, 10)) if bottom else None
+        return value, len(pairs) - len(full)
     if op == "ratio":
         top, st = _indep_measure(table, rows, rule["num"])
         bottom, sb = _indep_measure(table, rows, rule["den"])

@@ -46,13 +46,15 @@ python "$명령/tables.py" set "$폴더/시안.html" cd 7 CD 50.5
 | `last` | 시간 순서의 마지막 값. 순서가 확인된 시간 열이 필요합니다. |
 | `rows` `valid` | 행 수, 값이 있는 행 수 |
 | `outside` | 열의 `limits`를 벗어난 행 수 |
-| `ratio` | `num` ÷ `den`. 수율 같은 비율은 평균 내지 말고 이것을 씁니다. |
+| `ratio` | `num` ÷ `den`. 수율 같은 비율은 평균 내지 말고 이것을 씁니다. 빈칸은 `num`과 `den`에서 따로 뺍니다. |
 
 ~~~json
 "yield": {"name": "로트 수율", "unit": "%", "shape": "single", "target": null, "asof": "14:00 검사 종료",
-  "compute": {"table": "wafer", "measure": {"op": "ratio", "scale": 100,
+  "compute": {"table": "wafer", "measure": {"op": "ratio", "blank": "pair", "scale": 100,
     "num": {"op": "sum", "col": "passed"}, "den": {"op": "sum", "col": "tested"}}}}
 ~~~
+
+`"blank": "pair"`는 양품과 검사 중 하나라도 빈 행을 양쪽 합계에서 함께 뺍니다. 수율처럼 분자가 분모의 일부인 비율에 적습니다. 적지 않으면 검사 수만 빈 웨이퍼의 양품이 분자에 남아 100%를 넘을 수 있습니다. 가동률처럼 분자나 분모에 조건이 따로 있는 비율에는 쓸 수 없습니다.
 
 조건은 `"where": [["state", "=", "RUN"]]`처럼 적고 `=`, `!=`, `in`, `>=`, `<=`를 쓸 수 있습니다. 직전과 비교하는 문구는 `last` 계산에 `"compare": "previous"`를 적으면 코드가 만듭니다. 이 규칙으로 만들 수 없는 값은 계산한 표를 하나 더 넣고 `grain`에 만든 방법을 적습니다. 표에 없는 조합(예: 월 합계와 시장 합계만으로 월×시장)을 추정해서 채우지 않습니다.
 

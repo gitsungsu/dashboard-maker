@@ -33,6 +33,7 @@ JSON에는 화면의 목적과 보는 사람, 배치, 밝고 어두운 화면의
 - `min` / `max`: 결측을 뺀 값의 최솟값 / 최댓값
 - `last`: 시간 순서가 확인된 열이 있거나 유효 행이 1개일 때 마지막 유효 값
 - `ratio`: `num ÷ den × scale` (`top is None` 또는 `bottom == 0`이면 `None`, `excluded = max(num_excluded, den_excluded)`)
+- `ratio`에 `"blank": "pair"`가 있으면 `num.col`과 `den.col`이 모두 있는 행만 골라 같은 식으로 계산합니다. `excluded`는 둘 중 하나라도 비어 뺀 행 수입니다. `num`과 `den`은 조건(`where`)이 없는 `sum`이어야 합니다.
 
 `sum`, `mean`, `min`, `max`, `last`, `ratio` 결과는 소수 10자리에서 반올림(`round(v, 10)`)하고, 정수인 `float`은 `int`로 바꿉니다(`parts.whole`).
 

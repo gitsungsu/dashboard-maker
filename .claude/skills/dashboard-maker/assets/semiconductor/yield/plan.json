@@ -247,6 +247,7 @@
         "table": "wafer",
         "measure": {
           "op": "ratio",
+          "blank": "pair",
           "scale": 100,
           "num": {
             "op": "sum",
@@ -362,6 +363,7 @@
         "by": "wafer",
         "measure": {
           "op": "ratio",
+          "blank": "pair",
           "scale": 100,
           "num": {
             "op": "sum",

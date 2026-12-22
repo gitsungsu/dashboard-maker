@@ -468,12 +468,15 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     outside: "이탈|벗어|초과|규격\\s*외|범위\\s*외",
     change: "직전|증감|증가|감소|변화|상승|하락|올랐|올라|내렸|내려|커졌|커져|작아졌|작아져|차이|(?<![가-힣])(?:늘었|늘어|늘며|늘고|줄었|줄어|줄며|줄고)",
     range: "범위|변동|격차|차이|흔들|오르내|최고[와과·\\s]*최저\\s*사이|(?<![가-힣])폭",
-    target: "목표|차이|부족|초과|미달|못\\s*미치|못\\s*미쳐|모자라",
+    target: "차이|부족|초과|미달|못\\s*미[치쳐친침]|모자라",
   };
   const FILLER = "(?:\\s|값|수|치|폭|된|난|한|있는|은|는|이|가|도|만|의|에|에서|으로|로|총|모두|약|정도|만큼|보다|까지|대비|와|과|건수|행|칸|측정|시점|자료|:)*";
 
+  // "목표 대비 1.2nm" is a gap; "목표 1.2nm" and "1.2nm 목표보다" would claim the target itself.
+  const FROM_TARGET = "|목표(?:\\s|값|치)*(?:대비|보다|에서|까지|와|과)";
+
   function saidAbout(about, before, after) {
-    return new RegExp("(?:" + about + ")" + FILLER + "$").test(before) || new RegExp("^" + FILLER + "(?:" + about + ")").test(after);
+    return new RegExp("(?:" + about + (about === ABOUT.target ? FROM_TARGET : "") + ")" + FILLER + "$").test(before) || new RegExp("^" + FILLER + "(?:" + about + ")").test(after);
   }
 
   // A number is accepted at the precision it is written with, and only with the unit and explicit sign of the stored value.

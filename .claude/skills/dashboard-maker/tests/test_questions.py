@@ -829,20 +829,48 @@ def test_h26_every_tied_item_is_named():
     assert "반대로 B, C, D, E는 각 -10개예요" in q["limit"]
 
 
-def test_h26_yield_blank_follows_the_general_ratio_rule_until_a_policy_is_chosen():
-    """Pins today's rule (HANDOFF 27). Change this expectation only together with the policy decision."""
+def test_h26_yield_blank_uses_complete_wafers_only():
+    """The EDS yield policy (HANDOFF 31): a wafer missing either count leaves both sums."""
+    import copy
     import spec
     import tables
     from htmldoc import Document
-    data = tables.load(Document((ROOT / "assets" / "semiconductor" / "yield" / "1.html").read_text(encoding="utf-8")))
-    cases, _ = spec.build_cases(data)
-    assert cases[0]["expected"]["main"]["value"] == 96.15
-    blank = next(c for c in cases if c["edits"])
-    assert blank["edits"] == [{"table": "wafer", "row": 0, "col": "tested", "value": None}]
-    assert (blank["expected"]["main"]["value"], blank["expected"]["main"]["excluded"]) == (128.2, 1)
-    # The complete-pair option written in the handoff: 1,433 / 1,500.
-    whole = [r for r in data["tables"]["wafer"]["rows"][1:]]
-    assert round(100 * sum(r[2] for r in whole) / sum(r[1] for r in whole), 2) == 95.53
+    for n in (1, 2, 3):
+        data = tables.load(Document((ROOT / "assets" / "semiconductor" / "yield" / f"{n}.html").read_text(encoding="utf-8")))
+        cases, _ = spec.build_cases(data)
+        assert cases[0]["expected"]["main"]["value"] == 96.15
+        blank = next(c for c in cases if c["edits"])
+        assert blank["edits"] == [{"table": "wafer", "row": 0, "col": "tested", "value": None}]
+        assert (round(blank["expected"]["main"]["value"], 2), blank["expected"]["main"]["excluded"]) == (95.53, 1)
+        assert blank["expected"]["comparison"]["series"][0] == {"label": "W01", "value": None}
+        # Without the good count, or with every wafer incomplete, the same rule applies.
+        edited = copy.deepcopy(data)
+        edited["tables"]["wafer"]["rows"][0][2] = None
+        assert round(tables.compute(edited, edited["items"]["main"])[0]["value"], 2) == 95.53
+        for row in edited["tables"]["wafer"]["rows"]:
+            row[1] = None
+        assert tables.compute(edited, edited["items"]["main"]) == ({"value": None}, 4)
+        assert "빈칸 있는 행 제외" in tables.explain(data, data["items"]["main"])
+
+
+def test_h31_pair_is_opt_in_and_limited_to_matching_sums():
+    import tables
+    table = {"name": "t", "grain": "행", "asof": "", "columns": [
+        {"key": "k", "name": "k", "type": "category"}, {"key": "a", "name": "a", "type": "number"},
+        {"key": "b", "name": "b", "type": "number"}],
+        "rows": [["x", 490, None], ["y", 90, 100], ["z", None, 50]]}
+    rule = {"op": "ratio", "scale": 100, "num": {"op": "sum", "col": "a"}, "den": {"op": "sum", "col": "b"}}
+    rows = range(3)
+    assert tables.measure(table, rows, rule) == (round(580 / 150 * 100, 10), 1)
+    assert tables.measure(table, rows, {**rule, "blank": "pair"}) == (90, 2)
+    only_x = {**rule, "blank": "pair", "where": [["k", "in", ["x", "y"]]]}
+    assert tables.measure(table, rows, only_x) == (90, 1)
+    for bad in ({**rule, "blank": "zero"}, {**rule, "blank": None},
+                {**rule, "blank": "pair", "num": {"op": "rows"}},
+                {**rule, "blank": "pair", "num": {"op": "sum", "col": "a", "where": [["k", "=", "x"]]}},
+                {"op": "sum", "col": "a", "blank": "pair"}):
+        with pytest.raises(ValueError):
+            tables.measure(table, rows, bad)
 
 
 def _ideas_functions(page, body, arg):
@@ -1289,3 +1317,26 @@ def test_h30_target_unit_spelling_merges_and_fixes_particle():
     qs = [q for q in questions.from_data(data, meta)["questions"] if q["kind"] == "target"]
     assert len(qs) == 1
     assert qs[0]["answer"] == "101°C는 목표 100°C보다 1°C 높아요"
+
+
+def test_h31_target_gap_is_not_accepted_as_the_target_itself():
+    from playwright.sync_api import sync_playwright
+    cases = [
+        ("목표는 1.2nm인가?", False), ("목표 1.2nm를 넘었나?", False), ("목표값 1.2nm", False), ("1.2nm 목표를 넘었나?", False),
+        ("1.2nm 목표보다 높은 이유는?", False), ("1.2nm 목표와 비교하면?", False), ("1.2nm 목표에서 벗어난 이유는?", False),
+        ("목표는 50nm인가?", True), ("목표보다 1.2nm 높은 이유는?", True), ("목표 50nm 대비 1.2nm 차이", True),
+        ("목표 대비 1.2nm", True), ("목표값보다 1.2nm", True), ("목표와 1.2nm 차이", True), ("목표까지 1.2nm", True),
+        ("목표에 1.2nm 못 미친 이유는?", True), ("1.2nm 초과한 이유는?", True), ("목표 미달 1.2nm", True),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const ideas = make([]);
+            ideas.setItems([{id: "p", title: "카드", node: document.createElement("div"), profile: {
+                type: "target", shape: "single", axis: [], missing: 0, count: 1, unit: "nm", target: 50, stats: {value: 51.2}}}]);
+            return arg.map(question => {
+                const idea = {first: "p", question};
+                return ideas.verifyIdeaText(idea, ideas.buildVerificationPool(idea, null)).valid;
+            });""", [text for text, _ in cases])
+        browser.close()
+    assert dict(zip([text for text, _ in cases], got)) == dict(cases)
