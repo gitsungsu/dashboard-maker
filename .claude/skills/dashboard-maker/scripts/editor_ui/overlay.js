@@ -206,6 +206,7 @@
     config.inventory = sync.inventory;
     config.theme = sync.theme;
     config.hasTable = Boolean(sync.hasTable);
+    if ("questions" in sync) config.questions = sync.questions;
     historyState = {undo: Boolean(sync.undo), redo: Boolean(sync.redo), index: sync.index ?? 0, history: sync.history || []};
     studio.syncToolbar(historyState);
     clearMultiSelect();
@@ -1794,6 +1795,11 @@
     isFilterActive: () => filterActive,
   });
   const ideas = createIdeas({config, editor, el, button, api, partById, safeText, paint, select, studio,
+    onShowEvidence: async (ev, triggerEl) => {
+      if (ideas.dialog.open) ideas.dialog.close();
+      await sourceTable.open(triggerEl);
+      sourceTable.highlight({table: ev.table, rows: ev.rows, formula: ev.formula || ""});
+    },
     apply: (plan, swaps, noticeExtra) => change("layout", swaps?.length ? {plan, swaps} : {plan}, undefined, noticeExtra),
     async memo(node, request) {
       await select(node);

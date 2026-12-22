@@ -1,5 +1,6 @@
 """Export layout and data from the current draft, including the editor's changes."""
 import argparse
+import copy
 import json
 import re
 import sys
@@ -7,7 +8,9 @@ from pathlib import Path
 
 import drafts
 import editor
+import inventory
 import parts
+import questions
 import tables
 import terms
 from htmldoc import Document, atomic, digest, read, projected
@@ -18,7 +21,16 @@ def repeat_span(style, axis):
     return int(match[1]) if match else 1
 
 
-def view_behavior(doc, node):
+def view_behavior(doc, node, values=None, data=None):
+    ctrl = (values or {}).get("control") if isinstance(values, dict) else None
+    if isinstance(ctrl, dict) and data:
+        src_tbl = data.get("tables", {}).get(ctrl.get("table"), {})
+        t_name = src_tbl.get("name", ctrl.get("table", ""))
+        c_name = next(
+            (c["name"] for c in src_tbl.get("columns", []) if c["key"] == ctrl.get("column")),
+            ctrl.get("column", ""),
+        )
+        return [f"표 ‘{t_name}’의 {c_name} 열을 기준으로 연결된 부품을 거릅니다. 필터를 켜면 편집이 잠시 잠기고, 끄면 원래 값으로 돌아옵니다."]
     events = []
     for item in doc.nodes:
         if item is node or not (node.body <= item.start < item.end <= node.close):
@@ -35,6 +47,136 @@ def view_behavior(doc, node):
         elif item.tag in {"input", "select", "button"}:
             events.append("입력하거나 고를 수 있습니다. 시안에서 실제 자료를 불러오거나 바꾸지는 않습니다.")
     return list(dict.fromkeys(events)) or ["마우스를 올리거나 눌러도 따로 바뀌는 내용이 없습니다."]
+
+
+def evaluate_case(source_data, edits=None, filters=None, item_units=None):
+    """Evaluate all items in source_data under the given cell edits and filters."""
+    data = copy.deepcopy(source_data)
+    for ed in edits or []:
+        tbl = data["tables"][ed["table"]]
+        at = tables.index(tbl, ed["col"])
+        tbl["rows"][ed["row"]][at] = ed["value"]
+    resolved = tables.resolve_filters(data, filters or [])
+    expected = {}
+    for ikey, item in data.get("items", {}).items():
+        outcome = tables.apply_filters_to_item(data, item, resolved)
+        if resolved and not outcome["applied"]:
+            expected[ikey] = {"skipped": True}
+            continue
+        if outcome["error"] is not None:
+            expected[ikey] = {"error": outcome["error"]}
+            continue
+        eff_item = outcome["eff_item"]
+        sample = outcome["sample"]
+        excluded = outcome["excluded"]
+        if resolved and outcome["no_rows"] and item["shape"] == "single":
+            entry = {"value": None, "shown": "해당 자료 없음", "excluded": 0}
+        elif item["shape"] == "single":
+            entry = {
+                "value": sample["value"],
+                "shown": parts.charts.fmt(sample["value"]),
+                "excluded": excluded,
+            }
+        else:
+            entry = {**sample, "excluded": excluded}
+        if item.get("compare"):
+            unit = (item_units or {}).get(ikey, "")
+            comp = tables.comparison(data, eff_item, unit)
+            if comp is not None:
+                entry["delta"] = comp
+        expected[ikey] = entry
+    return expected
+
+
+def build_cases(source_data, item_units=None):
+    """Generate baseline, highest-impact blank-cell, and filter verification cases."""
+    cases = []
+    baseline_expected = evaluate_case(source_data, [], [], item_units=item_units)
+    cases.append({
+        "name": "그대로",
+        "edits": [],
+        "filters": [],
+        "expected": baseline_expected,
+    })
+
+    def values_only(expected):
+        return {k: {n: v for n, v in e.items() if n != "excluded"} for k, e in expected.items()}
+
+    # Scan first 200 non-null numeric cells across tables; pick the one that changes the most item values.
+    checked = 0
+    best = None
+    for t_key, table in source_data.get("tables", {}).items():
+        num_cols = [(i, c) for i, c in enumerate(table["columns"]) if c["type"] == "number"]
+        for r_idx, row in enumerate(table["rows"]):
+            for c_idx, col in num_cols:
+                if row[c_idx] is None:
+                    continue
+                if checked >= 200:
+                    break
+                checked += 1
+                edits = [{"table": t_key, "row": r_idx, "col": col["key"], "value": None}]
+                cand = evaluate_case(source_data, edits, [], item_units=item_units)
+                before, after = values_only(baseline_expected), values_only(cand)
+                diff_count = sum(after[k] != before[k] for k in before)
+                if best is None or diff_count > best[0]:
+                    row_lbl = next(
+                        (str(row[j]) for j, cc in enumerate(table["columns"])
+                         if cc["type"] in {"time", "category"} and row[j] is not None),
+                        f"{r_idx + 1}행",
+                    )
+                    best = (diff_count, f"{row_lbl}의 {questions.josa(col['name'], '이', '가')} 비었을 때", edits, cand)
+            if checked >= 200:
+                break
+        if checked >= 200:
+            break
+    if best is not None:
+        cases.append({
+            "name": best[1],
+            "edits": best[2],
+            "filters": [],
+            "expected": best[3],
+        })
+
+    # Filter case: first category column with >=2 distinct values, else second half of first valid time col.
+    filter_case = None
+    for t_key, table in source_data.get("tables", {}).items():
+        for col in table["columns"]:
+            if col["type"] == "category":
+                opts = tables.control_options(table, col["key"])
+                if len(opts) >= 2:
+                    flts = [{"table": t_key, "column": col["key"], "in": [opts[0]]}]
+                    filter_case = {
+                        "name": f"{col['name']} = {opts[0]}",
+                        "edits": [],
+                        "filters": flts,
+                        "expected": evaluate_case(source_data, [], flts, item_units=item_units),
+                    }
+                    break
+        if filter_case:
+            break
+    if not filter_case:
+        for t_key, table in source_data.get("tables", {}).items():
+            for col in table["columns"]:
+                if col["type"] == "time":
+                    opts = tables.control_options(table, col["key"])
+                    if len(opts) >= 2 and inventory.analyze_time_labels(opts)["status"] == "valid":
+                        second_half = opts[len(opts) // 2:]
+                        flts = [{"table": t_key, "column": col["key"], "in": second_half}]
+                        filter_case = {
+                            "name": f"{col['name']} 뒤쪽 절반 ({second_half[0]}~{second_half[-1]})",
+                            "edits": [],
+                            "filters": flts,
+                            "expected": evaluate_case(source_data, [], flts, item_units=item_units),
+                        }
+                        break
+            if filter_case:
+                break
+    cases_note = None
+    if filter_case:
+        cases.append(filter_case)
+    else:
+        cases_note = "값이 2개 이상인 구분·시간 열이 없어 필터 검증 사례를 생략했어요."
+    return cases, cases_note
 
 
 def collect(path, source, decisions=None):
@@ -91,7 +233,7 @@ def collect(path, source, decisions=None):
                                "given": bool(values.get("given") and not values.get("fake")),
                                "user_modified": bool(values.get("user_modified")),
                                "sample": {key: values[key] for key in ("value", "series", "rows", "matrix", "points", "events") if key in values}},
-                      "states": states, "interactions": view_behavior(doc, node),
+                      "states": states, "interactions": view_behavior(doc, node, values, data),
                       "override": attrs.get("data-user-choice") == "true",
                       "warning": variant.get("warn", {}).get("why"),
                       **({"formula": links[node.id]} if node.id in links else {})})
@@ -101,13 +243,25 @@ def collect(path, source, decisions=None):
         part["position"] = {"row": row, "column": column}
     for part in items:
         part.setdefault("position", {"inside": part["parent"]})
+    item_units = {}
+    if data:
+        for node, values, _ in tables.bound(doc, data):
+            ikey = values.get("item")
+            if ikey and values.get("unit") and ikey not in item_units:
+                item_units[ikey] = str(values["unit"])
+        cases, cases_note = build_cases(data, item_units)
+    else:
+        cases, cases_note = None, None
     return {"version": 1, **{k: meta[k] for k in ("name", "purpose", "viewer", "screen", "direction")},
             "design": design, "tokens": drafts.tokens(design),
             "grid": {"columns": columns, "tracks": drafts.tracks(design), "gap": drafts.tokens(design)["gap"], "min_row_height": 88,
                      "max_width": 1440, "mobile": {"at": 390, "breakpoint": 720, "columns": 1,
                                                   "gap": 12, "edge": 12, "padding": 16, "title": 24,
                                                   "order": [part["id"] for part in tops]}},
-            "parts": items, **({"source_data": data} if data else {}), "decisions": decisions or {}}
+            "parts": items,
+            **({"source_data": data, "cases": cases} if data else {}),
+            **({"cases_note": cases_note} if cases_note else {}),
+            "decisions": decisions or {}}
 
 
 def sample_text(value):
@@ -226,6 +380,37 @@ def markdown(spec):
         if len(table["rows"]) > 30:
             out += ["", f"처음 30행입니다. 전체 {len(table['rows'])}행은 설계서.json의 source_data에 있습니다."]
         out.append("")
+    if spec.get("cases"):
+        out += ["## 검증 사례", "", "| 사례 | 변경 입력 | 주요 기대값 |", "|---|---|---|"]
+        for c in spec["cases"]:
+            inp_parts = []
+            for ed in c.get("edits", []):
+                tbl = spec.get("source_data", {}).get("tables", {}).get(ed["table"], {})
+                col_name = next((cc["name"] for cc in tbl.get("columns", []) if cc["key"] == ed["col"]), ed["col"])
+                inp_parts.append(f"{tbl.get('name', ed['table'])} {ed['row'] + 1}행 {col_name} → 비움")
+            for f in c.get("filters", []):
+                tbl = spec.get("source_data", {}).get("tables", {}).get(f["table"], {})
+                col_name = next((cc["name"] for cc in tbl.get("columns", []) if cc["key"] == f["column"]), f["column"])
+                inp_parts.append(f"{col_name} ∈ {', '.join(map(str, f['in']))}")
+            inp_text = ", ".join(inp_parts) if inp_parts else "없음"
+            vals = []
+            for ikey, exp in list(c.get("expected", {}).items())[:3]:
+                if exp.get("skipped"):
+                    vals.append(f"{ikey}: 적용 안 됨")
+                elif exp.get("error"):
+                    vals.append(f"{ikey}: 오류")
+                elif "shown" in exp:
+                    vals.append(f"{ikey}: {exp['shown']}")
+                elif "series" in exp:
+                    vals.append(f"{ikey}: {len(exp['series'])}개")
+                elif "matrix" in exp:
+                    vals.append(f"{ikey}: {len(exp['matrix'])}행")
+            out.append(f"| {cell(c['name'])} | {cell(inp_text)} | {cell(' · '.join(vals))} |")
+        if spec.get("cases_note"):
+            out += ["", f"- 참고 · {spec['cases_note']}"]
+        out.append("")
+    elif spec.get("cases_note"):
+        out += ["## 검증 사례", "", f"- {spec['cases_note']}", ""]
     if spec["decisions"].get("confirmed_with_findings"):
         out += ["## 확정할 때의 선택", "", "검사 결과와 열린 메모를 확인하고 현재 시안으로 확정했어요.", ""]
         out += [f"- {item['message']}" for item in spec["decisions"].get("findings", [])]
@@ -323,7 +508,19 @@ def verify_details(spec_file, draft):
         tables_ok = saved.get("source_data") == tables.load(Document(actual_source))
         if not tables_ok:
             warnings.append("원본 표나 계산식이 설계서와 달라요.")
-        data_ok = len(mismatches) == 0 and tables_ok
+        cases_ok = True
+        if saved.get("cases") and saved.get("source_data"):
+            saved_units = {
+                (p.get("values") or {}).get("item"): str(p["values"]["unit"])
+                for p in saved["parts"]
+                if isinstance(p.get("values"), dict) and p["values"].get("item") and p["values"].get("unit")
+            }
+            for c in saved["cases"]:
+                recomputed = evaluate_case(saved["source_data"], c.get("edits"), c.get("filters"), item_units=saved_units)
+                if recomputed != c.get("expected"):
+                    cases_ok = False
+                    warnings.append(f"검증 사례 ‘{c.get('name', '')}’의 기대값이 다시 계산한 값과 달라요.")
+        data_ok = len(mismatches) == 0 and tables_ok and cases_ok
     return {
         "ok": layout_ok and data_ok,
         "layout_ok": layout_ok,

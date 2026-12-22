@@ -535,4 +535,67 @@ python "$skill/scripts/inventory.py" "$skill/assets/semiconductor/metrology/1.ht
 
 - 전체 테스트: `516 passed, 4 skipped in 315.84s (0:05:15)`
 - 기존 시안 34개의 부품 214개는 다시 그려도 그대로다.
-- **다음:** 설계서 7절 4단계(질문 추천, 설계서 정답지 `cases`).
+- **다음:** 4단계(질문 추천, 설계서 정답지 `cases`). 지시서는 [docs/stage-4-brief.md](docs/stage-4-brief.md)에 있다. 결과는 23절에 적는다.
+
+---
+
+## 23. 4단계 구현 보고 (Antigravity, 2026-12-22)
+
+0번 검수 확인: `test_export.py`·`test_refresh.py`의 22절 검수 테스트 9건이 모두 통과했고(`9 passed, 13 deselected in 14.81s`), 이상이 없어 바로 A → B → C → D를 진행했다.
+
+### 구현 요약
+- **A. 큰 숫자 표시 및 `bikes` 시안 3개 재빌드 (함정 1)**
+  - `scripts/part_charts.py`: `fmt()`의 지수 표기 임계값을 `1e6` → `1e15`로 올리고, 10자리 이상 차트 축 눈금용 `fmt_tick()`(`20.9억`, `1.5조`)을 추가해 `axis()`와 `scatter()` 눈금에만 적용했다(`aria-label`, KPI, 표는 전체 숫자 유지).
+  - `scripts/inventory.py`: `display_mismatch()`가 기존 저장 시안의 지수 표기(`2.05e+06`)를 오탐으로 잡지 않도록 허용했다.
+  - `assets/examples/bikes/{1,2,3}.html` 3개만 `plan.json`에서 재빌드했다(`static fixes: [0,0,0]`, `2,049,576` 표시, `2.05e+06` 제거). 나머지 배포 시안 31개는 수정하지 않았다.
+- **B. 질문·답 자동 계산 엔진과 편집기 연동 (함정 4·5)**
+  - `scripts/questions.py` 신규 작성: 모든 수치를 `tables.compute()`로만 계산한다. 우선순위 1~6(`outside`, `target`, `change`, `concentration`, `extremum`, `missing`)에서 최대 3개를 고르고, 같은 `(table, rows, col)` 근거를 병합한다(CD `12:00` 이탈 + 최고값 병합).
+  - 함정 4: `ratio`·`mean`·`last`·`additive: false` 열과 온도 같은 비가산 열은 `sum`/`change`/`concentration` 후보에서 제외하고, 단독 `표.json` CLI는 `--sum` 없이 규격 이탈·결측만 반환하며 안내를 덧붙인다.
+  - 함정 5: 월×시장 `change` 비교에서 결측·신규 항목은 비교에서 빼고 `limit`에 적으며, 비교 가능 항목 합과 전체 증감이 다르면 함께 알린다(`%` 비중 미표기).
+  - 서로 다른 표에 나뉜 시간·구분 축은 추측하지 않고 `unanswerable`에 `<시간>과 <구분>이 함께 있는 표가 필요해요`로 기록한다.
+  - `scripts/editor.py`(`GET /`, `state`, `_sync_payload`), `scripts/editor_ui/overlay.js`(`applyLiveSync`, `onShowEvidence`), `scripts/editor_ui/ideas.js`(`article.idea-card`, `.idea-answer`, 별도 키보드 접근 가능 `근거 보기` 버튼, `unanswerable` 안내), `scripts/editor_ui/overlay.css` 연동 완료.
+- **C. 추천 문구 숫자 검증·`{라벨}` 템플릿·`evaluateEvidence()` 값 검증 (함정 2·3)**
+  - `scripts/editor_ui/ideas.js`: `evaluateEvidence()`가 8개 연산(`max`, `min`, `latest`, `delta`, `count`, `missing`, `target_gap`, `range`) 모두 `value` 일치를 검증하도록 수정했다.
+  - `{라벨}` 템플릿 치환 및 미치환 `{...}` 거부, 시간 라벨·구조 표현(`상위 3개`, `4열` 등)·엔티티 라벨(`W03`, `BIN 04` 등)을 제외한 단위 숫자 및 단독 숫자의 실시간 풀 대조를 구현했다. 실패 시 제안을 자동 질문으로 대체하고 `추천 문구의 <값>을 확인할 수 없어 뺐어요`를 표시한다.
+- **D. 공통 필터 헬퍼·설계서 정답지(`cases`)·연결 필터 동작 문구 (함정 6)**
+  - `scripts/tables.py`: `resolve_filters()`, `apply_filters_to_item()` 공통 헬퍼를 추출해 `tables.view()`, `export.verify_state()`, `spec.py`가 동일한 필터 적용 규칙을 쓰도록 통합했다.
+  - `scripts/spec.py`: 연결된 `filter-bar`/`date-range`의 `view_behavior()`가 실제 필터 동작을 적도록 수정했다(함정 6). 원본 표가 있는 시안에는 `cases`(`그대로`, 앞 200개 숫자 칸 중 영향이 가장 큰 빈 칸 사례 1개, 구분·시간 필터 사례 1개 또는 `cases_note`)를 생성하고, `설계서.md`에 `## 검증 사례` 요약 표를 추가하며, `verify_details()`가 `cases`를 재계산해 검증한다(`cases` 없는 구버전 설계서는 계속 통과).
+  - `references/spec-format.md`: 9개 연산자, 5개 `where` 연산자, 결측/`excluded`, 반올림·정수화(`whole`), 묶기 순서, `top` 동점 처리, `shown` 형식, 교차 표 필터 규칙, `cases` 스키마를 명시했다.
+
+### 검증 결과
+- `tests/test_questions.py`: **16 passed** (A·B·C, 함정 1~5, Playwright E2E 마우스·키보드 `근거 보기`, 실시간 편집·실행 취소 재검증, 390/768/1360px, `assets/sample/draft.ideas.json` 호환).
+- `tests/test_cases.py`: **4 passed** (함정 6, `cases` 생성·변조 감지·구버전 호환, **스킬 모듈 미임포트 독립 계산기**로 반도체 9개 시안 + 월×시장 시안 전 사례·전 항목 100% 일치).
+- B+C 체크포인트 전체 pytest: **`532 passed, 4 skipped in 370.80s (0:06:10)`**
+- D 포함 최종 전체 pytest: **`536 passed, 4 skipped in 363.34s (0:06:03)`**
+  - skip 4건은 기존과 동일(`test_browser.py:170`, `test_dictionary.py:30`, `test_react_source.py:91` ×2).
+- 스크린샷(육안 확인 완료):
+  - [docs/images/stage4-questions-1360.png](docs/images/stage4-questions-1360.png)
+  - [docs/images/stage4-questions-390.png](docs/images/stage4-questions-390.png)
+- 정리 확인: `.claude/skills/dashboard-maker/` 내 `__pycache__`·`.omc`·`.pytest_cache` **0개**. 배포 시안 34개 중 `assets/examples/bikes/{1,2,3}.html` 3개만 변경(나머지 31개 원본 유지). `studio-v4` 미커밋 상태 유지.
+
+### 변경·추가 파일
+- 신규: `scripts/questions.py`, `tests/test_questions.py`, `tests/test_cases.py`, `docs/images/stage4-questions-1360.png`, `docs/images/stage4-questions-390.png`
+- 수정: `scripts/part_charts.py`, `scripts/inventory.py`, `scripts/editor.py`, `scripts/editor_ui/ideas.js`, `scripts/editor_ui/overlay.js`, `scripts/editor_ui/overlay.css`, `scripts/tables.py`, `scripts/export.py`, `scripts/spec.py`, `assets/examples/bikes/{1,2,3}.html`, `references/spec-format.md`, `references/editor-ideas.md`, `SKILL.md`, `README.md`, `HANDOFF.md`
+
+---
+
+## 24. 4단계 검수와 마무리 수정 (Claude, 2026-12-22)
+
+네 가지 예시(CD 계측, 장비, 수율, 월×시장)의 답과 설계서 정답지는 따로 계산한 값과 같았다. 다른 모양의 표를 넣자 답이 틀리는 경우가 나와 Claude가 고쳤다. `questions.py`의 변화·집중·최고최저 계산은 상당 부분을 다시 썼다. **구현자와 검수자가 같고 변경이 크므로, 다음 작업자가 읽기 전용으로 한 번 검수해야 한다.**
+
+| 문제 | 수정 | 테스트 |
+|---|---|---|
+| 매출과 비용이 한 열에 있으면, 시안은 매출만 더하는데 질문은 둘을 섞는다. | 시안의 `where`와 `scale`을 그대로 써서 묶는 기준만 바꾼다. | `test_sum_questions_keep_the_conditions_of_the_draft` |
+| 한 항목의 여러 행 가운데 일부가 비면 감소로 말한다. | 빈칸이 하나라도 있는 항목은 비교에서 뺀다. | `test_partly_blank_group_is_not_reported_as_a_drop` |
+| 전체는 늘었는데 가장 많이 준 항목을 말하고, 동점이면 하나만 말한다. | 전체와 같은 방향에서 고르고 반대로 움직인 항목은 한계에 적는다. 동점은 모두 적는다. | `test_change_follows_the_overall_direction_and_names_ties` |
+| 제목의 낱말(`비율`, `run` 등)로 높은 쪽과 낮은 쪽 중 무엇을 말할지 정한다. | 낱말 목록을 없애고 양쪽을 모두 적는다. 평균에서 더 먼 쪽을 앞에 쓴다. | `test_extremum_shows_both_ends_without_guessing_which_is_good` |
+| 에이전트의 질문 아래에 다른 질문의 답이 붙는다. | 답이 속한 질문을 함께 적는다. 자동 카드는 그 답을 보여 주는 부품을 먼저 놓는다. | `test_computed_answer_names_its_own_question_and_stays_visible_on_phones` |
+| `2026년 3월`은 막고, 330원인 값을 `330%`로 써도 통과한다. | 시점은 뜻으로 비교하고, 숫자는 단위까지 비교한다. | `test_wording_accepts_known_months_and_rejects_wrong_units` |
+| `영국이(가)`처럼 조사가 어색하다. | 마지막 소리에 맞춰 고른다. | `test_particles_follow_the_final_sound` |
+| 정답지의 빈칸 사례가 주요 값을 바꾸지 않는 칸을 고른다. | `excluded`만 달라진 항목은 세지 않는다. | `test_blank_case_picks_the_cell_that_changes_the_most_values` |
+
+- `test_evidence_button_mouse_and_keyboard_and_responsive`는 표의 자료가 오기 전에 행을 세어 여섯 번에 한 번꼴로 실패했다. 행이 나타날 때까지 기다리게 했다.
+- 390px에서 카드의 질문과 답이 숨던 것도 고쳤다. 다만 **이 편집기는 휴대폰에서 쓰지 않는다**(성수 확인, 2026-12-22). 앞으로 390px는 우선순위가 낮다.
+- 전체 테스트: `549 passed, 4 skipped in 336.16s (0:05:36)`
+- 기존 시안 34개의 부품 214개는 다시 그려도 그대로다. HTML이 바뀐 것은 자전거 시안 3개의 숫자 표기와 그 기준값(hash)뿐이다.
+- v5 설계의 0~4단계가 모두 끝났다. **남은 일:** 이 절의 수정에 대한 읽기 전용 검수.

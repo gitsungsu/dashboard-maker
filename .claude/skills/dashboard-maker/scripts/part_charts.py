@@ -20,9 +20,25 @@ def number(value):
 def fmt(value):
     if value is None:
         return "값 없음"
-    if abs(value) >= 1e6 or 0 < abs(value) < .001:
+    if abs(value) >= 1e15 or 0 < abs(value) < .001:
         return f"{value:.2e}"
     return f"{value:,.4f}".rstrip("0").rstrip(".")
+
+
+def fmt_tick(value):
+    if value is None:
+        return "값 없음"
+    if 1e12 <= abs(value) < 1e15:
+        short = round(value / 1e12, 1)
+        if short == 0:
+            short = 0.0
+        return f"{short:,.1f}".rstrip("0").rstrip(".") + "조"
+    if 1e9 <= abs(value) < 1e12:
+        short = round(value / 1e8, 1)
+        if short == 0:
+            short = 0.0
+        return f"{short:,.1f}".rstrip("0").rstrip(".") + "억"
+    return fmt(value)
 
 
 def items(values, key):
@@ -103,7 +119,7 @@ def axis(position, marks):
         if all(abs(position(v) - position(other)) >= 18 for other in accepted):
             accepted.append(v)
     return "".join(line(78, position(v), 348, position(v)) +
-                   tick(72, position(v) + 4, fmt(v)) for v in accepted)
+                   tick(72, position(v) + 4, fmt_tick(v)) for v in accepted)
 
 
 def coordinates(points):
@@ -357,7 +373,7 @@ def scatter(values, mode):
     body = axis(y, yt)
     # Only label endpoints to leave room for scientific notation.
     for v, anchor in ((xt[0], "start"), (xt[-1], "end")):
-        body += tick(x(v), 142, fmt(v), anchor)
+        body += tick(x(v), 142, fmt_tick(v), anchor)
     if mode == "scatter-quadrants":
         body += line(x(quartiles(xs)[1]), 16, x(quartiles(xs)[1]), 120, "dm-limit")
         body += line(78, y(quartiles(ys)[1]), 348, y(quartiles(ys)[1]), "dm-limit")

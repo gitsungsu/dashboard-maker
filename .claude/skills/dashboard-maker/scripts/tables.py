@@ -517,11 +517,8 @@ def connect_control(source, part_id, table_key, col_key):
     return after, {"name": node.name, "selected": part_id, "count": count}
 
 
-def view(source, filters):
-    """Compute filtered part fragments purely in memory without modifying source or provenance."""
-    doc = Document(source)
-    data = load(doc)
-    require(data, "이 시안에는 원본 표가 없어요.")
+def resolve_filters(data, filters):
+    """Validate and resolve filter specifications once for view(), export, and spec cases."""
     require(isinstance(filters, list), "필터 조건 형식이 올바르지 않아요.")
     resolved = []
     for f in filters:
@@ -532,40 +529,87 @@ def view(source, filters):
         require(src_table, f"‘{f['table']}’ 표를 찾을 수 없어요.")
         src_col = column(src_table, f["column"])
         resolved.append({**f, "col_name": src_col["name"], "col_type": src_col["type"]})
+    return resolved
+
+
+def apply_filters_to_item(data, item, resolved):
+    """Apply resolved filters to one computed item (same table or matching name+type column)."""
+    part_table = data["tables"][item["table"]]
+    extra_where = []
+    skipped_names = []
+    for f in resolved:
+        if f["table"] == item["table"]:
+            extra_where.append([f["column"], "in", f["in"]])
+        else:
+            match_col = next(
+                (c for c in part_table["columns"]
+                 if c["name"] == f["col_name"] and c["type"] == f["col_type"]),
+                None,
+            )
+            if match_col:
+                extra_where.append([match_col["key"], "in", f["in"]])
+            else:
+                skipped_names.append(f"{f['col_name']} 필터 적용 안 됨")
+    if resolved and not extra_where:
+        return {
+            "applied": False,
+            "skipped": skipped_names,
+            "eff_item": item,
+            "no_rows": False,
+            "sample": None,
+            "excluded": 0,
+            "error": None,
+        }
+    eff_item = {**item, "where": [*item.get("where", []), *extra_where]} if extra_where else item
+    matched = select(part_table, eff_item.get("where", []))
+    if item["shape"] == "single" and item.get("measure", {}).get("where"):
+        matched = select(part_table, item["measure"]["where"], matched)
+    try:
+        sample, blanks = compute(data, eff_item)
+    except ValueError as err:
+        return {
+            "applied": True,
+            "skipped": skipped_names,
+            "eff_item": eff_item,
+            "no_rows": len(matched) == 0,
+            "sample": None,
+            "excluded": 0,
+            "error": str(err),
+        }
+    return {
+        "applied": True,
+        "skipped": skipped_names,
+        "eff_item": eff_item,
+        "no_rows": len(matched) == 0,
+        "sample": sample,
+        "excluded": blanks,
+        "error": None,
+    }
+
+
+def view(source, filters):
+    """Compute filtered part fragments purely in memory without modifying source or provenance."""
+    doc = Document(source)
+    data = load(doc)
+    require(data, "이 시안에는 원본 표가 없어요.")
+    resolved = resolve_filters(data, filters)
     if not resolved:
         return {"parts": {}, "skipped": {}, "errors": {}}
     rendered, skipped, errors, bound_ids = {}, {}, {}, set()
     for node, values, item in bound(doc, data):
         bound_ids.add(node.id)
-        part_table = data["tables"][item["table"]]
-        extra_where = []
-        skipped_names = []
-        for f in resolved:
-            if f["table"] == item["table"]:
-                extra_where.append([f["column"], "in", f["in"]])
-            else:
-                match_col = next(
-                    (c for c in part_table["columns"]
-                     if c["name"] == f["col_name"] and c["type"] == f["col_type"]),
-                    None,
-                )
-                if match_col:
-                    extra_where.append([match_col["key"], "in", f["in"]])
-                else:
-                    skipped_names.append(f"{f['col_name']} 필터 적용 안 됨")
-        if skipped_names:
-            skipped[node.id] = " · ".join(skipped_names)
-        if not extra_where:
+        outcome = apply_filters_to_item(data, item, resolved)
+        if outcome["skipped"]:
+            skipped[node.id] = " · ".join(outcome["skipped"])
+        if not outcome["applied"]:
             continue
-        eff_item = {**item, "where": [*item.get("where", []), *extra_where]}
-        matched = select(part_table, eff_item["where"])
-        if item["shape"] == "single" and item.get("measure", {}).get("where"):
-            matched = select(part_table, item["measure"]["where"], matched)
-        try:
-            sample, blanks = compute(data, eff_item)
-        except ValueError as err:
-            errors[node.id] = str(err)
+        if outcome["error"] is not None:
+            errors[node.id] = outcome["error"]
             continue
+        eff_item = outcome["eff_item"]
+        sample = outcome["sample"]
+        blanks = outcome["excluded"]
+        no_rows = outcome["no_rows"]
         shown = parts.data(doc, node)[0]
         next_values = {**values, **sample}
         next_values.pop("excluded", None)
@@ -581,7 +625,6 @@ def view(source, filters):
         elif shown.get("delta"):
             extra_fields["delta"] = ""
         # Trap 3: 0 matching rows must show "해당 자료 없음", never "0".
-        no_rows = len(matched) == 0
         if no_rows and item["shape"] == "single":
             next_values["value"] = None
             extra_fields["value"] = "해당 자료 없음"

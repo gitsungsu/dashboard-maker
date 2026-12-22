@@ -36,6 +36,8 @@ def display_mismatch(meta, fields, values):
         stored_text = charts.fmt(actual_num)
         if shown_raw.replace(",", "") == stored_text.replace(",", ""):
             value_diff = False
+        elif abs(actual_num) >= 1e6 and shown_raw.lower() == f"{actual_num:.2e}".lower():
+            value_diff = False
         else:
             try:
                 shown_num = float(shown_raw.replace(",", ""))

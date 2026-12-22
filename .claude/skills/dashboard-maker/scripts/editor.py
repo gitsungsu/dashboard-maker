@@ -20,6 +20,7 @@ from pathlib import Path
 import inventory
 import layout
 import parts
+import questions
 import tables
 import terms
 from htmldoc import Document, IncludeChildren, atomic, digest, edit, read
@@ -330,6 +331,7 @@ class Editor:
             "inventory": inventory.inventory(doc),
             "theme": layout.theme_info(doc),
             "hasTable": bool(tables.load(doc)),
+            "questions": questions.from_draft(doc),
             "external": self.state["external"],
             "index": self.state["index"],
             "undo": self.state["index"] > 0,
@@ -351,6 +353,7 @@ class Editor:
             if action == "state":
                 labels = self._labels()
                 return {**state, "notes": notes_at(self.folder),
+                        "questions": questions.from_draft(Document(self.source)),
                         "history": [{"index": i, "label": label, "current": i == self.state["index"]}
                                     for i, label in enumerate(labels)]}
             if action == "sync":
@@ -663,6 +666,7 @@ class Handler(BaseHTTPRequestHandler):
                                   "layout": layout.describe(doc), "inventory": inventory.inventory(doc),
                                   "theme": layout.theme_info(doc),
                                   "hasTable": bool(tables.load(doc)),
+                                  "questions": questions.from_draft(doc),
                                   "ideas": read_ideas(server.editor.draft.with_suffix(".ideas.json")),
                                   "css": read(UI / "overlay.css"),
                                   "partsCSS": read(parts.ASSETS / "parts.css")}).replace("<", "\\u003c")

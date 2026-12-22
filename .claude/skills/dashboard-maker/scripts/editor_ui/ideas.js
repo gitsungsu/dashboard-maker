@@ -1,5 +1,5 @@
 // Runs inside the editor shadow root. Foreign pages contribute text, never markup.
-function createIdeas({config, editor, el, button, api, partById, safeText, paint, apply, memo, select, studio}) {
+function createIdeas({config, editor, el, button, api, partById, safeText, paint, apply, memo, select, studio, onShowEvidence}) {
   const draft = config.mode === "draft";
   const rail = el("aside", undefined, "ideas");
   rail.setAttribute("aria-label", "추천 시안");
@@ -121,28 +121,62 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
         if (ev.label && stats.min_label && String(ev.label) !== String(stats.min_label)) {
           return {valid: false, text: "최저 항목 변경"};
         }
+        if (ev.value !== undefined && typeof ev.value === "number" && Math.abs(stats.min - ev.value) > 1e-6) {
+          return {valid: false, text: "최솟값 변경"};
+        }
         return {valid: true, text: (stats.min_label ? stats.min_label + " " : "") + "최저 " + stats.min + (profile.unit || "")};
-      case "latest":
-        if (stats.latest === undefined && stats.value === undefined) return {valid: false, text: "최신 값 없음"};
-        return {valid: true, text: "최신 " + (stats.latest ?? stats.value) + (profile.unit || "")};
-      case "delta":
-        return stats.min !== undefined && stats.max !== undefined
-          ? {valid: true, text: "범위 " + stats.min + "~" + stats.max + (profile.unit || "")}
-          : {valid: false, text: "비교 값 없음"};
-      case "count":
-        return {valid: true, text: "관측 " + (stats.valid_count ?? profile.count) + "개"};
-      case "missing":
-        return {valid: true, text: "결측 " + (profile.missing || 0) + "개"};
-      case "target_gap":
+      case "latest": {
+        const latestVal = stats.latest ?? stats.value;
+        if (latestVal === undefined) return {valid: false, text: "최신 값 없음"};
+        if (ev.value !== undefined && typeof ev.value === "number" && Math.abs(latestVal - ev.value) > 1e-6) {
+          return {valid: false, text: "최신 값 변경"};
+        }
+        return {valid: true, text: "최신 " + latestVal + (profile.unit || "")};
+      }
+      case "delta": {
+        if (stats.min === undefined || stats.max === undefined) return {valid: false, text: "비교 값 없음"};
+        if (ev.value !== undefined && typeof ev.value === "number") {
+          const span = stats.max - stats.min;
+          const qDelta = (config.questions?.questions || []).find(q => q.kind === "change")?.facts?.find(f => f.label === "전체 증감")?.value;
+          const matchDelta = Math.abs(span - ev.value) <= 1e-6 || (typeof qDelta === "number" && Math.abs(qDelta - ev.value) <= 1e-6);
+          if (!matchDelta) return {valid: false, text: "증감 값 변경"};
+        }
+        return {valid: true, text: "범위 " + stats.min + "~" + stats.max + (profile.unit || "")};
+      }
+      case "count": {
+        const cnt = stats.valid_count ?? profile.count;
+        if (ev.value !== undefined && typeof ev.value === "number" && Math.abs(cnt - ev.value) > 1e-6) {
+          return {valid: false, text: "관측 수 변경"};
+        }
+        return {valid: true, text: "관측 " + cnt + "개"};
+      }
+      case "missing": {
+        const miss = profile.missing || 0;
+        if (ev.value !== undefined && typeof ev.value === "number" && Math.abs(miss - ev.value) > 1e-6) {
+          return {valid: false, text: "결측 수 변경"};
+        }
+        return {valid: true, text: "결측 " + miss + "개"};
+      }
+      case "target_gap": {
         if (profile.target === undefined || profile.target === null) return {valid: false, text: "목표값 없음"};
         if (ev.target !== undefined && typeof ev.target === "number" && Math.abs(profile.target - ev.target) > 1e-6) {
           return {valid: false, text: "목표값 변경"};
         }
+        if (ev.value !== undefined && typeof ev.value === "number") {
+          const curVal = stats.latest ?? stats.value;
+          if (typeof curVal !== "number" || Math.abs((curVal - profile.target) - ev.value) > 1e-6) {
+            return {valid: false, text: "목표 차이 변경"};
+          }
+        }
         return {valid: true, text: "목표 " + profile.target + (profile.unit || "")};
-      case "range":
-        return stats.min !== undefined && stats.max !== undefined
-          ? {valid: true, text: stats.min + "~" + stats.max + (profile.unit || "")}
-          : {valid: false, text: "범위 없음"};
+      }
+      case "range": {
+        if (stats.min === undefined || stats.max === undefined) return {valid: false, text: "범위 없음"};
+        if (ev.value !== undefined && typeof ev.value === "number" && Math.abs((stats.max - stats.min) - ev.value) > 1e-6) {
+          return {valid: false, text: "범위 값 변경"};
+        }
+        return {valid: true, text: stats.min + "~" + stats.max + (profile.unit || "")};
+      }
       default:
         return {valid: true, text: ""};
     }
@@ -221,20 +255,204 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     return order.map(entry => entry.id + ":" + entry.width).join("|");
   }
 
+  function formatFactValue(val, unit = "") {
+    if (typeof val !== "number" || !Number.isFinite(val)) return String(val ?? "");
+    const abs = Math.abs(val);
+    const numStr = abs >= 1e15 || (abs > 0 && abs < 0.001)
+      ? val.toExponential(2)
+      : val.toLocaleString("en-US", {maximumFractionDigits: 4});
+    return numStr + (unit || "");
+  }
+
+  // Hangul by its final consonant; digits and Latin letters by their Korean names (삼, 엠).
+  function objectMark(word) {
+    const last = String(word).slice(-1).toLowerCase();
+    const code = last.charCodeAt(0) - 0xAC00;
+    return (code >= 0 && code < 11172 ? code % 28 : "013678lmnr".includes(last)) ? "을" : "를";
+  }
+
+  function buildVerificationPool() {
+    const nums = [];
+    const labels = new Set();
+    const units = new Set();
+    const addNum = (n, unit) => {
+      if (typeof n === "number" && Number.isFinite(n)) nums.push({n, unit: String(unit || "").trim()});
+    };
+    const addLabel = s => {
+      if (s !== null && s !== undefined && String(s).trim()) labels.add(String(s).trim());
+    };
+    const factsMap = new Map();
+    for (const q of (config.questions?.questions || [])) {
+      for (const f of (q.facts || [])) {
+        if (typeof f.value === "number") {
+          addNum(f.value, f.unit);
+          if (f.label && !factsMap.has(f.label)) {
+            factsMap.set(f.label, formatFactValue(f.value, f.unit || ""));
+          }
+        }
+        if (f.unit) units.add(String(f.unit).trim());
+        addLabel(f.label);
+      }
+    }
+    for (const item of (items || [])) {
+      const p = item.profile;
+      if (!p) continue;
+      if (p.unit) units.add(String(p.unit).trim());
+      if (p.target !== null && p.target !== undefined) addNum(p.target, p.unit);
+      if (p.limits) {
+        addNum(p.limits.lower, p.unit);
+        addNum(p.limits.upper, p.unit);
+      }
+      if (typeof p.count === "number") addNum(p.count);
+      if (typeof p.missing === "number") addNum(p.missing);
+      for (const a of (p.axis || [])) addLabel(a);
+      for (const [stKey, stVal] of Object.entries(p.stats || {})) {
+        if (typeof stVal === "number") addNum(stVal, stKey.endsWith("_count") ? "" : p.unit);
+        else if (Array.isArray(stVal)) stVal.forEach(x => { if (typeof x === "number") addNum(x, p.unit); else addLabel(x); });
+        else if (typeof stVal === "string") addLabel(stVal);
+      }
+      addLabel(item.title);
+      addLabel(p.asof);
+    }
+    // Live dm-data JSON table cells & limits
+    try {
+      const rawData = document.getElementById("dm-data")?.textContent;
+      if (rawData) {
+        const parsed = JSON.parse(rawData);
+        for (const tbl of Object.values(parsed.tables || {})) {
+          addLabel(tbl.asof);
+          for (const col of (tbl.columns || [])) {
+            if (col.unit) units.add(String(col.unit).trim());
+            if (col.limits) {
+              addNum(col.limits.lower, col.unit);
+              addNum(col.limits.upper, col.unit);
+            }
+          }
+          for (const row of (tbl.rows || [])) {
+            row.forEach((cell, at) => {
+              if (typeof cell === "number") addNum(cell, tbl.columns[at]?.unit);
+              else addLabel(cell);
+            });
+          }
+        }
+      }
+    } catch {}
+    // Also read data-values JSON directly from draft parts (handles single/series/matrix values).
+    if (draft) {
+      for (const node of document.querySelectorAll("[data-values]")) {
+        try {
+          const v = JSON.parse(node.getAttribute("data-values") || "{}");
+          if (v.unit) units.add(String(v.unit).trim());
+          if (typeof v.value === "number") addNum(v.value, v.unit);
+          if (typeof v.target === "number") addNum(v.target, v.unit);
+          if (typeof v.excluded === "number") addNum(v.excluded);
+          if (v.limits) { addNum(v.limits.lower, v.unit); addNum(v.limits.upper, v.unit); }
+          for (const pt of (v.series || [])) { if (pt && typeof pt.value === "number") addNum(pt.value, v.unit); addLabel(pt?.label); }
+          for (const rw of (v.rows || [])) { if (rw && typeof rw.value === "number") addNum(rw.value, v.unit); addLabel(rw?.label); }
+          for (const row of (v.matrix || [])) { if (Array.isArray(row)) row.forEach(n => addNum(n, v.unit)); }
+        } catch {}
+      }
+    }
+    return {nums, labels, units, factsMap};
+  }
+
+  function applyTemplates(text, factsMap) {
+    if (!text) return "";
+    return String(text).replace(/\{([^}]+)\}/g, (match, key) => {
+      const k = key.trim();
+      return factsMap.has(k) ? factsMap.get(k) : match;
+    });
+  }
+
+  const SCALE = {천: 1e3, 만: 1e4, 억: 1e8, 조: 1e12};
+  const COUNTERS = new Set(["건", "회", "개", "명", "대", "점"]);
+  const NUMBER_RE = /([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*([천만억조])?\s*(%p|%|원|nm|°C|℃|분|초|시간|건|회|대|명|개|점|배|kg|g|mm|cm|m|kWh|kW|MW|Wh)?/g;
+  const STRUCT_PHRASE_RE = /상위\s*\d+\s*개|하위\s*\d+\s*개|\d+\s*열|\d+\s*행|\d+\s*칸|\d+\s*번(?:째)?|\d+\s*단계|\d+\s*가지|\d+\s*시안/g;
+  const TIME_TOKEN_RE = /\d{4}[-./]\d{1,2}(?:[-./]\d{1,2})?|\d{1,2}:\d{2}(?::\d{2})?|\d{4}\s*년(?:\s*\d{1,2}\s*월)?(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d\s*분기/g;
+
+  // A number is accepted at the precision it is written with, and only with the unit of the stored value.
+  function numberMatchesPool(text, scale, unit, nums) {
+    const clean = text.replace(/,/g, "");
+    const factor = SCALE[scale] || 1;
+    const decimals = clean.includes(".") ? clean.split(".")[1].length : 0;
+    const target = Number(clean) * factor;
+    const slack = factor * Math.pow(10, -decimals) / 2 + 1e-9;
+    const sameUnit = u => !unit || u === unit || (!u && COUNTERS.has(unit)) || (unit === "℃" && u === "°C");
+    return nums.some(({n, unit: u}) => sameUnit(u) && Math.min(Math.abs(n - target), Math.abs(Math.abs(n) - target)) <= slack);
+  }
+
+  // "3월", "2026년" and "2026년 3월" name the same moment as the label "2026-03".
+  function readTime(text) {
+    let m = /^(\d{4})[-./](\d{1,2})(?:[-./](\d{1,2}))?/.exec(text) || /^(\d{4})\s*년(?:\s*(\d{1,2})\s*월)?(?:\s*(\d{1,2})\s*일)?/.exec(text);
+    if (m) return {y: +m[1], mo: +(m[2] || 0), d: +(m[3] || 0)};
+    m = /^(\d{1,2})\s*월(?:\s*(\d{1,2})\s*일)?/.exec(text);
+    return m ? {y: 0, mo: +m[1], d: +(m[2] || 0)} : null;
+  }
+
+  function timeKnown(token, labels) {
+    const want = readTime(token);
+    for (const label of labels) {
+      const pieces = label.match(TIME_TOKEN_RE) || [];
+      if (pieces.some(p => p.replace(/\s/g, "") === token.replace(/\s/g, ""))) return true;
+      if (want && pieces.map(readTime).some(have => have && ["y", "mo", "d"].every(k => !want[k] || want[k] === have[k]))) return true;
+    }
+    return false;
+  }
+
+  function verifyIdeaText(idea, pool) {
+    const substituted = {
+      name: applyTemplates(idea.name, pool.factsMap),
+      question: applyTemplates(idea.question || "", pool.factsMap),
+      why: applyTemplates(idea.why, pool.factsMap),
+      limit: applyTemplates(idea.limit || "", pool.factsMap),
+    };
+    const texts = [substituted.name, substituted.question, substituted.why, substituted.limit].filter(Boolean);
+    for (const raw of texts) {
+      // Reject unresolved {label} placeholders that do not exist in current computed facts.
+      const unresolved = /\{([^}]+)\}/.exec(raw);
+      if (unresolved) {
+        const token = unresolved[0];
+        return {valid: false, token, notice: "추천 문구의 " + token + "을 확인할 수 없어 뺐어요", text: substituted};
+      }
+      let cleaned = raw;
+      const refuse = token => ({valid: false, token, text: substituted,
+        notice: "추천 문구의 " + token + objectMark(token) + " 확인할 수 없어 뺐어요"});
+      // Names such as W03 or BIN 04 are not values. Remove them, then check moments, then numbers.
+      for (const lbl of [...pool.labels].sort((a, b) => b.length - a.length)) {
+        if (/\d/.test(lbl) && !/^[\d.,\s]+$/.test(lbl)) cleaned = cleaned.split(lbl).join(" ");
+      }
+      for (const token of cleaned.match(TIME_TOKEN_RE) || []) {
+        if (!timeKnown(token.trim(), pool.labels)) return refuse(token.trim());
+      }
+      cleaned = cleaned.replace(TIME_TOKEN_RE, " ").replace(STRUCT_PHRASE_RE, " ");
+      for (const m of cleaned.matchAll(NUMBER_RE)) {
+        if (!numberMatchesPool(m[1], m[2], m[3], pool.nums)) return refuse(m[0].trim());
+      }
+    }
+    return {valid: true, token: null, notice: "", text: substituted};
+  }
+
   function proposals() {
     const used = new Set();
     const measured = items.filter(known);
     const usedNames = new Set();
     const seenPlans = new Set();
     const origKey = planKey(items);
+    const codeQuestions = config.questions?.questions || [];
+    const pool = buildVerificationPool();
     return roles.map(([role, types], index) => {
       const idea = config.ideas?.[index];
+      const codeQ = codeQuestions[index] || null;
+      const shownBy = codeQ?.part && items.find(item => item.id === codeQ.part && known(item));
       const matches = idea && items.filter(item => item.id === idea.first || item.title === idea.first);
       const candidate = matches?.length === 1 ? matches[0] : null;
       const evCheck = idea?.evidence && candidate ? evaluateAll(idea.evidence, candidate) : {valid: true, text: ""};
+      const textCheck = idea ? verifyIdeaText(idea, pool) : {valid: true, notice: "", text: {}};
       const typeMatch = candidate && idea && (idea.type ? idea.type === candidate.profile?.type : types.includes(candidate.profile?.type));
-      const curated = Boolean(candidate && idea.name && idea.why && known(candidate) && typeMatch && evCheck.valid);
-      const staleReason = candidate && idea && !curated && known(candidate) ? (evCheck.text || "데이터 유형 변경") : "";
+      const curated = Boolean(candidate && idea.name && idea.why && known(candidate) && typeMatch && evCheck.valid && textCheck.valid);
+      const staleReason = candidate && idea && !curated && known(candidate)
+        ? (textCheck.notice || evCheck.text || "데이터 유형 변경")
+        : "";
       const score = item => {
         if (!known(item)) return -1;
         const {type, count, missing} = item.profile;
@@ -242,7 +460,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
         return (rank < 0 ? 0 : 100 - rank * 10) + Math.min(9, count - missing) / 10;
       };
       const ranked = [...measured].sort((a, b) => score(b) - score(a));
-      const first = curated ? candidate : ranked.find(item => !used.has(item)) || ranked[0] ||
+      const first = curated ? candidate : shownBy || ranked.find(item => !used.has(item)) || ranked[0] ||
         candidate || items[index % items.length];
       used.add(first);
       const data = first.profile;
@@ -267,17 +485,25 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       }
       seenPlans.add(planKey(order));
       const isCurrent = planKey(order) === origKey;
-      let name = curated ? idea.name : !known(first) ? "배치 예시 " + (index + 1) :
+      let name = curated ? textCheck.text.name : !known(first) ? "배치 예시 " + (index + 1) :
         types[0] === data.type && index !== 2 ? role : names[data.type];
       if (usedNames.has(name)) name = first.title.slice(0, 14) + " 중심 " + (index + 1);
       usedNames.add(name);
       const sourceKind = curated ? "agent" : known(first) ? "auto" : "example";
       const sourceBadge = sourceKind === "agent" ? "에이전트" : sourceKind === "auto" ? "자동" : "배치 예시";
-      const question = curated && idea.question ? idea.question : makeQuestion(first);
+      const question = curated && textCheck.text.question
+        ? textCheck.text.question
+        : codeQ?.question || makeQuestion(first);
+      // When the agent asks its own question, name the computed question this answer belongs to.
+      const answer = !codeQ ? "" : curated && textCheck.text.question
+        ? "표에서 계산 · " + codeQ.question + " " + codeQ.answer : codeQ.answer;
+      const evidenceRef = codeQ?.evidence || null;
       const evidenceText = makeEvidence(first) + (evCheck.text && evCheck.valid ? " · " + evCheck.text : "");
-      const limitText = curated && idea.limit ? idea.limit : makeLimit(first);
+      const limitText = curated && textCheck.text.limit
+        ? textCheck.text.limit
+        : codeQ?.limit || makeLimit(first);
       const why = known(first) ? data.summary + " · " + data.suggestions[0].name +
-        (curated ? " — " + idea.why : "") : "값을 읽을 수 없어 배치만 예시로 표시합니다.";
+        (curated ? " — " + textCheck.text.why : "") : "값을 읽을 수 없어 배치만 예시로 표시합니다.";
       let suggestedSwap = null;
       if (draft && known(first)) {
         const wanted = curated && idea.suggestedPart ? idea.suggestedPart : data.suggestions[0];
@@ -301,7 +527,9 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       }
       return {
         name, why, order, focus, curated, isCurrent, sourceKind, sourceBadge,
-        question, evidenceText, limitText, staleReason, suggestedSwap,
+        question, answer, evidenceRef, evidenceText, limitText, staleReason,
+        rejectNotice: !textCheck.valid ? textCheck.notice : "",
+        suggestedSwap,
         dropped: idea?.dropped || [],
       };
     });
@@ -422,6 +650,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     heading.firstChild.textContent = plans.every(plan => plan.curated) ? "에이전트 추천 시안" : items.some(known) ? "데이터 기반 시안" : "배치 예시";
     const list = el("div", undefined, "idea-list");
     for (const plan of plans) {
+      const wrap = el("article", undefined, "idea-card");
       const card = button("", () => open(plan), "idea");
       const lead = el("strong", plan.name);
       lead.prepend(el("small", String(plans.indexOf(plan) + 1).padStart(2, "0")));
@@ -432,14 +661,31 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       const map = grid(plan.order.filter(item => item.group === plan.focus.group).slice(0, 8), true, plan.focus);
       map.setAttribute("aria-hidden", "true");
       const qLine = el("span", plan.question, "idea-q");
+      card.append(lead, badges, map, qLine);
+      if (plan.answer) card.append(el("span", plan.answer, "idea-answer"));
       const descLine = el("span", plan.focus.title + " · " + plan.why);
       const limitLine = el("small", "알 수 없는 것: " + plan.limitText, "idea-limit");
-      card.append(lead, badges, map, qLine, descLine, limitLine);
+      card.append(descLine, limitLine);
+      if (plan.rejectNotice) card.append(el("small", plan.rejectNotice, "idea-notice"));
       if (plan.dropped.length) card.append(el("small", "추천 파일에서 제외함: " + plan.dropped.join(", "), "idea-limit"));
       card.title = plan.why;
-      list.append(card);
+      wrap.append(card);
+      if (plan.evidenceRef?.table && Array.isArray(plan.evidenceRef?.rows) && plan.evidenceRef.rows.length && onShowEvidence) {
+        const evBtn = el("button", "근거 보기", "idea-evidence-btn");
+        evBtn.type = "button";
+        evBtn.addEventListener("click", e => {
+          e.stopPropagation();
+          onShowEvidence(plan.evidenceRef, evBtn);
+        });
+        wrap.append(evBtn);
+      }
+      list.append(wrap);
     }
-    rail.append(list, el("p", "시안을 열고 원하는 부품을 고정해 섞어 보세요."));
+    rail.append(list);
+    for (const u of (config.questions?.unanswerable || [])) {
+      rail.append(el("p", u.question + " — " + u.reason, "idea-unanswerable"));
+    }
+    rail.append(el("p", "시안을 열고 원하는 부품을 고정해 섞어 보세요."));
   }
 
   function open(plan) {

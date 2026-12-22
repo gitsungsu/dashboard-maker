@@ -308,11 +308,7 @@ def verify_state(source, data, res, filters, orig_fix_keys, state_label):
     # Augment dm-data items with the same filter conditions so check.static verifies derived values strictly.
     temp_data = copy.deepcopy(data)
     error_ids = set((res.get("errors") or {}).keys())
-    resolved = []
-    for f in filters:
-        src_tbl = data["tables"][f["table"]]
-        src_col = tables.column(src_tbl, f["column"])
-        resolved.append((f, src_col["name"], src_col["type"]))
+    resolved = tables.resolve_filters(data, filters)
 
     part_to_item = {}
     for node, values, item in tables.bound(temp_doc, data):
@@ -324,21 +320,9 @@ def verify_state(source, data, res, filters, orig_fix_keys, state_label):
         item_key = part_to_item.get(pid)
         if not item_key or item_key not in temp_data["items"]:
             continue
-        item = temp_data["items"][item_key]
-        part_tbl = data["tables"][item["table"]]
-        extra_where = []
-        for f, col_name, col_type in resolved:
-            if f["table"] == item["table"]:
-                extra_where.append([f["column"], "in", f["in"]])
-            else:
-                match_col = next(
-                    (c for c in part_tbl["columns"] if c["name"] == col_name and c["type"] == col_type),
-                    None,
-                )
-                if match_col:
-                    extra_where.append([match_col["key"], "in", f["in"]])
-        if extra_where:
-            item["where"] = [*item.get("where", []), *extra_where]
+        outcome = tables.apply_filters_to_item(data, temp_data["items"][item_key], resolved)
+        if outcome["applied"] and outcome["eff_item"].get("where") != temp_data["items"][item_key].get("where"):
+            temp_data["items"][item_key]["where"] = outcome["eff_item"]["where"]
 
     data_node = tables.script(Document(temp_html))
     if data_node:

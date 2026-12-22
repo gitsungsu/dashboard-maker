@@ -376,3 +376,18 @@ button.accept { background:var(--accent); color:var(--surface); font-weight:bold
 @media (max-width:699px) { .filter-banner { top:8px; } }
 .dm-filter-note { margin:6px 0 0; padding:4px 8px; border-radius:6px; font-size:12px; color:light-dark(#8a4509,#f4bd80); background:light-dark(#fff3df,#3a2c18); }
 .dm-filter-error { margin:6px 0 0; padding:4px 8px; border-radius:6px; font-size:12px; color:var(--danger); background:var(--danger-wash); }
+/* Stage 4: question-backed recommendation cards, notices & evidence buttons */
+.idea-card { display:grid; gap:4px; }
+.idea-card > .idea { width:100%; }
+.idea-answer { display:block; font-size:13px; font-weight:700; color:var(--accent); background:var(--wash); padding:4px 8px; border-radius:6px; margin-top:4px; -webkit-line-clamp:unset !important; }
+.idea-notice { display:block; font-size:11px; font-weight:600; color:var(--danger); background:var(--danger-wash); padding:4px 8px; border-radius:6px; margin-top:4px; }
+.idea-evidence-btn { justify-self:start; font-size:12px; padding:4px 10px; border-radius:6px; border:1px solid var(--accent); color:var(--accent); background:var(--surface); }
+.idea-evidence-btn:hover { background:var(--wash); }
+.idea-unanswerable { font-size:12px; color:light-dark(#8a4509,#f4bd80); background:light-dark(#fff3df,#3a2c18); border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:8px 0 0; }
+@media (max-width:699px) {
+  .idea-list:has(.idea-answer) { grid-template-columns:minmax(0,1fr); }
+  .idea-card > .idea { padding:6px; gap:4px; }
+  .idea-card:has(.idea-answer) .map { display:none; }
+  .idea .idea-q,.idea .idea-answer,.idea .idea-notice { display:block; }
+  .idea-evidence-btn { font-size:11px; padding:2px 6px; }
+}
