@@ -1,6 +1,7 @@
 """Code-computed, evidence-backed dashboard questions derived strictly via tables.compute()."""
 import argparse
 import json
+import math
 import re
 import sys
 import unicodedata
@@ -45,7 +46,22 @@ def by_value(word):
 
 def exact(value):
     """A computed number as the decimal it stands for, so differences and ties need no rounding."""
-    return Decimal(value) if isinstance(value, int) else Decimal(f"{value:.15g}")
+    if isinstance(value, int):
+        return Decimal(value)
+    # 15 digits drop the noise of float sums, but only when nothing larger than that noise is lost.
+    short = f"{value:.15g}"
+    return Decimal(short if abs(float(short) - value) <= 2 * math.ulp(value) else repr(value))
+
+
+def _exact_sums(table, item):
+    """The totals of a series item added cell by cell as decimals: a large baseline must not blur a small change."""
+    rows, at = tables.select(table, item.get("where", [])), tables.index(table, item["measure"]["col"])
+    out = {}
+    for name, members in tables.groups(table, rows, item["by"]).items():
+        cells = [table["rows"][r][at] for r in tables.select(table, item["measure"].get("where", []), members)]
+        known = [Decimal(repr(v)) for v in cells if v is not None]
+        out[name] = sum(known) if known else None
+    return out
 
 
 def names(labels):
@@ -344,14 +360,14 @@ def _change_candidates(data, table_key, table, sum_rules, part_meta):
         raw = {k: v for k, v in measure.items() if k != "scale"}
         scale = exact(measure.get("scale", 1))
 
-        def scaled(series):
-            return {p["label"]: None if p["value"] is None else exact(p["value"]) * scale for p in series}
+        def scaled(item):
+            return {name: None if total is None else total * scale for name, total in _exact_sums(table, item).items()}
 
         def number(value):
             return parts.whole(float(value))
 
         total_rule = {"table": table_key, "shape": "series", "by": t_col["key"], "measure": measure, **({"where": where} if where else {})}
-        totals = scaled(tables.compute(data, {**total_rule, "measure": raw})[0]["series"])
+        totals = scaled({**total_rule, "measure": raw})
         if totals.get(prev_p) is None or totals.get(curr_p) is None:
             continue
         overall = totals[curr_p] - totals[prev_p]
@@ -362,7 +378,7 @@ def _change_candidates(data, table_key, table, sum_rules, part_meta):
 
             def count(period, rule):
                 return {p["label"]: p["value"] for p in tables.compute(data, split(period, rule))[0]["series"]}
-            before, after = (scaled(tables.compute(data, split(p, raw))[0]["series"]) for p in periods)
+            before, after = (scaled(split(p, raw)) for p in periods)
 
             def _close(got_v, exp_v):
                 if exp_v == 0:
@@ -573,8 +589,6 @@ def _extremum_candidates(data, part_meta):
         average = sum(vals) / len(vals)
         lead, other = ("낮아요", "높아요") if average - min(vals) > max(vals) - average else ("높아요", "낮아요")
         said = {end: f"{josa(', '.join(at_edge[end]), '이', '가')} {by_value(_fmt_num(edge, unit))} 가장 {end}" for end, edge in edges.items()}
-        by_idx = tables.index(table, item["by"])
-        row_where = [*item.get("where", []), *measure.get("where", [])]
         seen_tc.add(dedup_key)
         out.append({
             "kind": "extremum",
@@ -587,8 +601,7 @@ def _extremum_candidates(data, part_meta):
             "limit": f"결측 {skipped}개는 뺐어요." if skipped else "표에 있는 자료만 비교했어요.",
             "evidence": {
                 "table": table_key,
-                "rows": [r for r in tables.select(table, row_where)
-                         if tables.label(table["rows"][r][by_idx]) in at_edge[lead]],
+                "rows": sorted(r for lbl in at_edge[lead] for r in tables.trace(data, eval_item, lbl)["rows"]),
                 "col": col_key,
                 "formula": tables.explain(data, eval_item),
                 "rules": [eval_item],

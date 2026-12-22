@@ -115,6 +115,12 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
   // Equal up to floating noise at the size of the numbers compared, however small the unit makes them.
   const near = (a, b, size) => Math.abs(a - b) <= 1e-9 * Math.abs(size);
 
+  // Blank values, and source rows a calculation left out. Zero is true only when there are neither.
+  function missingCounts(profile) {
+    const counts = [profile.missing, profile.excluded].filter(n => n > 0);
+    return counts.length ? counts : [0];
+  }
+
   function evaluateEvidence(ev, profile, id) {
     if (!ev || !ev.op || !profile) return {valid: true, text: ""};
     const stats = profile.stats || {};
@@ -172,11 +178,9 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
         return {valid: true, text: "관측 " + cnt + "개"};
       }
       case "missing": {
-        const miss = profile.missing || 0;
-        if (ev.value !== undefined && typeof ev.value === "number" && Math.abs(miss - ev.value) > 1e-6) {
-          return {valid: false, text: "결측 수 변경"};
-        }
-        return {valid: true, text: "결측 " + miss + "개"};
+        const counts = missingCounts(profile);
+        if (typeof ev.value === "number" && !counts.includes(ev.value)) return {valid: false, text: "결측 수 변경"};
+        return {valid: true, text: "결측 " + (ev.value ?? counts[0]) + "개"};
       }
       case "target_gap": {
         if (profile.target === undefined || profile.target === null) return {valid: false, text: "목표값 없음"};
@@ -259,6 +263,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       const mLabels = p.stats?.missing_labels?.filter(Boolean).slice(0, 2);
       notes.push("결측 " + p.missing + "개" + (mLabels?.length ? "(" + mLabels.join(", ") + ")" : "") + "는 추정하지 않습니다.");
     }
+    if (p.excluded > 0) notes.push("계산에서 결측 " + p.excluded + "개를 뺐습니다.");
     if (p.type === "time" && p.axis) {
       notes.push(p.axis[0] + "~" + p.axis[1] + " 바깥 기간은 알 수 없습니다.");
     } else if (p.type === "points") {
@@ -299,8 +304,9 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     const labels = new Set();
     const units = new Set();
     // about: the words that must stand next to the number, for values that are not the measured amount itself.
-    const addNum = (n, unit, about) => {
-      if (typeof n === "number" && Number.isFinite(n)) nums.push({n, unit: String(unit || "").trim(), about});
+    // role: "target" or "gap". A sentence that names one of them accepts only that number.
+    const addNum = (n, unit, about, role) => {
+      if (typeof n === "number" && Number.isFinite(n)) nums.push({n, unit: String(unit || "").trim(), about, role});
     };
     const addLabel = s => {
       if (s !== null && s !== undefined && String(s).trim()) labels.add(String(s).trim());
@@ -324,11 +330,17 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       qFacts.forEach((f, idx) => {
         if (typeof f.value === "number") {
           let about = {결측: ABOUT.missing, "규격 이탈": ABOUT.outside}[f.label];
-          if (!about && q.kind === "target" && f.label === "차이") about = ABOUT.target;
-          else if (!about && q.kind === "change" && (f.label === "전체 증감" || (overallIdx >= 0 && idx < overallIdx))) {
+          const role = q.kind === "target" ? {목표: "target", 차이: "gap"}[f.label] : undefined;
+          let value = f.value;
+          if (role === "gap") {
+            // The question shows the size of the gap; its side comes from the two values.
+            const of = label => qFacts.find(other => other.label === label)?.value;
+            about = ABOUT.target;
+            value = Math.abs(value) * (of("현재 값") < of("목표") ? -1 : 1);
+          } else if (!about && q.kind === "change" && (f.label === "전체 증감" || (overallIdx >= 0 && idx < overallIdx))) {
             about = ABOUT.change;
           }
-          addNum(f.value, f.unit, about);
+          addNum(value, f.unit, about, role);
           if (f.label && !factsMap.has(f.label)) {
             factsMap.set(f.label, formatFactValue(f.value, f.unit || ""));
           }
@@ -343,22 +355,22 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       addLabel(item.title);
       addLabel(p.asof);
       if (!scope.has(item)) continue;
-      if (p.target !== null && p.target !== undefined) addNum(p.target, p.unit);
+      if (p.target !== null && p.target !== undefined) addNum(p.target, p.unit, undefined, "target");
       if (p.limits) {
         addNum(p.limits.lower, p.unit);
         addNum(p.limits.upper, p.unit);
       }
       const st = p.stats || {}, gapUnit = p.unit === "%" ? "%p" : p.unit;
       if (p.shape !== "single" && !["single", "target"].includes(p.type)) addNum(p.count, "", ABOUT.count);
-      addNum(p.missing, "", ABOUT.missing);
+      missingCounts(p).forEach(n => addNum(n, "", ABOUT.missing));
       addNum(st.valid_count, "", ABOUT.count);
       addNum(st.excursion_count, "", ABOUT.outside);
       addNum(st.change, gapUnit, ABOUT.change);
       if (typeof st.max === "number" && typeof st.min === "number") addNum(st.max - st.min, gapUnit, ABOUT.range);
       const current = st.latest ?? st.value;
-      if (typeof current === "number" && typeof p.target === "number") addNum(current - p.target, gapUnit, ABOUT.target);
+      if (typeof current === "number" && typeof p.target === "number") addNum(current - p.target, gapUnit, ABOUT.target, "gap");
       for (const [stKey, stVal] of Object.entries(st)) {
-        if (typeof stVal === "number") { if (stKey !== "change" && !stKey.endsWith("_count")) addNum(stVal, p.unit); }
+        if (typeof stVal === "number") { if (stKey !== "change" && stKey !== "target" && !stKey.endsWith("_count")) addNum(stVal, p.unit); }
         else if (Array.isArray(stVal)) stVal.forEach(x => { if (typeof x === "number") addNum(x, p.unit); else addLabel(x); });
         else if (typeof stVal === "string") addLabel(stVal);
       }
@@ -395,11 +407,11 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
           for (const pt of [...(v.series || []), ...(v.rows || [])]) addLabel(pt?.label);
           if (!mine) continue;
           if (typeof v.value === "number") addNum(v.value, v.unit);
-          if (typeof v.target === "number") addNum(v.target, v.unit);
+          if (typeof v.target === "number") addNum(v.target, v.unit, undefined, "target");
           addNum(v.excluded, "", ABOUT.missing);
           if (v.limits) { addNum(v.limits.lower, v.unit); addNum(v.limits.upper, v.unit); }
-          for (const pt of (v.series || [])) { if (pt && typeof pt.value === "number") addNum(pt.value, v.unit); }
-          for (const rw of (v.rows || [])) { if (rw && typeof rw.value === "number") addNum(rw.value, v.unit); }
+          for (const pt of (v.series || [])) { if (pt && typeof pt.value === "number") addNum(pt.value, v.unit, undefined, /목표/.test(pt.label) ? "target" : undefined); }
+          for (const rw of (v.rows || [])) { if (rw && typeof rw.value === "number") addNum(rw.value, v.unit, undefined, /목표/.test(rw.label) ? "target" : undefined); }
           for (const row of (v.matrix || [])) { if (Array.isArray(row)) row.forEach(n => addNum(n, v.unit)); }
           if (v.x_unit) units.add(String(v.x_unit).trim());
           for (const pt of (v.points || [])) { addNum(pt?.x, v.x_unit); addNum(pt?.y, v.unit); }
@@ -408,7 +420,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
             addNum(ev?.end, v.unit);
             if (typeof ev?.start === "number" && typeof ev?.end === "number") addNum(ev.end - ev.start, v.unit);
           }
-          for (const rw of (v.rows || [])) Object.values(rw?.segments || {}).forEach(n => addNum(n, v.unit));
+          for (const rw of (v.rows || [])) Object.entries(rw?.segments || {}).forEach(([label, n]) => addNum(n, v.unit, undefined, /목표/.test(label) ? "target" : undefined));
         } catch {}
       }
     }
@@ -432,7 +444,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
   const COUNTERS = new Set(["건", "회", "개", "명", "대", "점"]);
   // Latin, Greek and symbol units are read whole: ms is never m.
   const HANGUL_UNITS = "원 달러 유로 엔 위안 파운드 분 초 시간 일 주 개월 건 회 대 명 개 점 배 장 통 병 잔 권 호 곳 톤".split(" ");
-  const SYMBOL_UNIT = "[\\p{Script=Latin}\\p{Script=Greek}\\p{Sc}µ%‰°℃℉′″][\\p{Script=Latin}\\p{Script=Greek}µ%°℃℉\\d²³⁻¹]*";
+  const SYMBOL_UNIT = "[\\p{Script=Latin}\\p{Script=Greek}\\p{Sc}µ%‰°℃℉′″\u3380-\u33DF][\\p{Script=Latin}\\p{Script=Greek}µ%°℃℉\\d²³⁻¹]*";
   const escapeRe = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const plainUnit = unit => String(unit || "").normalize("NFKC").replace(/\s/g, "").replace(/^([fpnμmdkMGT]?)l$/, "$1L");
   // Split a Korean scale prefix only when a real base unit follows (so standalone "조" stays a shift unit).
@@ -472,11 +484,43 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
   };
   const FILLER = "(?:\\s|값|수|치|폭|된|난|한|있는|은|는|이|가|도|만|의|에|에서|으로|로|총|모두|약|정도|만큼|보다|까지|대비|와|과|건수|행|칸|측정|시점|자료|:)*";
 
-  // "목표 대비 1.2nm" is a gap; "목표 1.2nm" and "1.2nm 목표보다" would claim the target itself.
-  const FROM_TARGET = "|목표(?:\\s|값|치)*(?:대비|보다|에서|까지|와|과)";
-
   function saidAbout(about, before, after) {
-    return new RegExp("(?:" + about + (about === ABOUT.target ? FROM_TARGET : "") + ")" + FILLER + "$").test(before) || new RegExp("^" + FILLER + "(?:" + about + ")").test(after);
+    return new RegExp("(?:" + about + ")" + FILLER + "$").test(before) || new RegExp("^" + FILLER + "(?:" + about + ")").test(after);
+  }
+
+  // Which side of the target a gap is said to be on.
+  const OVER = "높(?![이인일임여였])|커|크(?!기)|초과|넘|웃돌|상회|많";
+  const UNDER = "낮(?![추춘출춤춰췄])|작(?!업)|미달|부족|못\\s*미[치쳐친침]|모자라|밑돌|하회|적(?!용)";
+  const MORE = "(?:\\s|만큼|정도|이나|나|더|가량|씩)*";
+  const GOAL = "목표(?:\\s|값|치)*";
+  const re = (source, flags) => new RegExp(source, flags);
+  // "목표보다", "목표 85%보다", "목표를" (1.2nm 넘다): the number that follows is measured from the target.
+  const FROM_TARGET = re(GOAL + "(?:은|는|인)?\\s*(?:[+-]?\\d[\\d.,]*\\s*[^\\s\\d]{0,8}?\\s*)?(?:대비|보다|에서|까지|와|과|에|를|을)(?:는|도)?\\s*(?:약|총)?\\s*$");
+  const GAP_IS = re(GOAL + "[^.?!]*차이\\s*(?:은|는|이|가|:)?\\s*(?:약|총)?\\s*$");
+  const TARGET_IS = re(GOAL + "(?:은|는|이|가|인|도|:|=)?\\s*(?:약)?\\s*$");
+  const IS_TARGET = /^\s*(?:인|의|이라는|라는)?\s*목표/;
+  const CURRENT_IS = /(?:현재|지금)\s*(?:값|수치|치)?\s*(?:은|는|이|가|:)?\s*(?:약)?\s*$/;
+  // "1.2nm만큼 목표를 초과", "1.2nm가 목표와의 차이", "1.2nm는 목표 대비 초과분"
+  const gapAfter = nouns => re("^\\s*(?:(?:만큼|정도)\\s*목표|(?:은|는|이|가)\\s*" + GOAL + "(?:와의|과의|와|과|대비|보다)?\\s*(?:" + nouns + "))");
+  const GAP_AFTER = gapAfter("차이|초과분|부족분|미달분");
+  // "81.25%는 목표 미달" may state the current value or the gap, never the target.
+  const GAP_OR_CURRENT = gapAfter("초과|부족|미달");
+
+  // What the sentence says the number is: "target", "current", "gap", "either" of target and gap (목표 1.2nm 초과),
+  // "measured" (current or gap), or nothing in particular.
+  function claimedRole(before, after) {
+    const side = re("^" + MORE + "(?:" + OVER + "|" + UNDER + ")").test(after);
+    if (TARGET_IS.test(before)) return side ? "either" : "target";
+    if (IS_TARGET.test(after)) return "target";
+    if (GAP_IS.test(before) || GAP_AFTER.test(after) || FROM_TARGET.test(before) && side) return "gap";
+    if (GAP_OR_CURRENT.test(after) || CURRENT_IS.test(before) && side) return "measured";
+    return CURRENT_IS.test(before) ? "current" : "";
+  }
+
+  function gapSaid(gap, before, after) {
+    if (!saidAbout(ABOUT.target, before, after) && !FROM_TARGET.test(before) && !GAP_AFTER.test(after) && !GAP_OR_CURRENT.test(after)) return false;
+    const said = words => re("^" + MORE + "(?:" + GOAL + "(?:를|을|보다|대비|에)?\\s*)?(?:" + words + ")").test(after) || re("(?:" + words + ")" + FILLER + "$").test(before);
+    return !(gap > 0 && said(UNDER)) && !(gap < 0 && said(OVER));
   }
 
   // A number is accepted at the precision it is written with, and only with the unit and explicit sign of the stored value.
@@ -492,8 +536,10 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     const half = factor * Math.pow(10, Number(exponent) - decimals) / 2;
     const slack = half + Math.min(1e-9, half * 1e-6);
     const sameUnit = (storedU, wantU) => !wantU || plainUnit(storedU) === plainUnit(wantU) || (!storedU && COUNTERS.has(wantU));
-    return nums.some(({n: stored, unit: storedUnit, about}) => {
-      if (about && !saidAbout(about, before, after)) return false;
+    const claim = claimedRole(before, after);
+    return nums.some(({n: stored, unit: storedUnit, about, role}) => {
+      if (claim === "either" ? !role : claim === "current" ? role : claim === "measured" ? role === "target" : claim && role !== claim) return false;
+      if (role === "gap" ? !gapSaid(stored, before, after) : about && !saidAbout(about, before, after)) return false;
       // Handle standalone scale-homonym units like shift "조" (e.g. "3조") without expanding them to 1e12.
       if (!unit && scale && plainUnit(storedUnit) === scale) {
         const directTarget = Number(clean);

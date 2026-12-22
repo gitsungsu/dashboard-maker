@@ -74,12 +74,12 @@ def _indep_measure(table, rows, rule):
     if op == "rows":
         return len(rows), 0
     if op == "ratio" and rule.get("blank") == "pair":
-        a, b = _indep_col_idx(table, rule["num"]["col"]), _indep_col_idx(table, rule["den"]["col"])
-        pairs = [(table["rows"][r][a], table["rows"][r][b]) for r in rows]
-        full = [(x, y) for x, y in pairs if x is not None and y is not None]
-        bottom = sum(y for _, y in full)
-        value = _indep_whole(round(sum(x for x, _ in full) / bottom * factor, 10)) if bottom else None
-        return value, len(pairs) - len(full)
+        if any(rule[k]["op"] != "sum" or rule[k].get("where") for k in ("num", "den")):
+            raise ValueError("pair")
+        blank = {r for r in rows for k in ("num", "den") if table["rows"][r][_indep_col_idx(table, rule[k]["col"])] is None}
+        full = [r for r in rows if r not in blank]
+        (top, _), (bottom, _) = (_indep_measure(table, full, rule[k]) for k in ("num", "den"))
+        return (_indep_whole(round(top / bottom * factor, 10)) if top is not None and bottom else None), len(blank)
     if op == "ratio":
         top, st = _indep_measure(table, rows, rule["num"])
         bottom, sb = _indep_measure(table, rows, rule["den"])
@@ -279,6 +279,22 @@ def test_spec_omits_cases_for_non_table_draft(tmp_path):
     draft.write_text(stripped, encoding="utf-8")
     collected = spec.collect(draft, stripped)
     assert "cases" not in collected
+
+
+def test_independent_pair_follows_part_scales_rounding_and_limits():
+    import tables
+    table = {"name": "t", "grain": "g", "asof": "a", "columns": [
+        {"key": "good", "name": "양품", "type": "number"}, {"key": "all", "name": "검사", "type": "number"}], "rows": [[90, 100], [490, None]]}
+    rule = {"op": "ratio", "blank": "pair", "scale": 100, "num": {"op": "sum", "col": "good"}, "den": {"op": "sum", "col": "all"}}
+    half = {**rule, "num": {**rule["num"], "scale": 0.5}}
+    tiny = {**table, "rows": [[1e-11, 1e-11]]}
+    for t, r, expected in ((table, rule, (90, 1)), (table, half, (45, 1)), (tiny, rule, (None, 0))):
+        rows = range(len(t["rows"]))
+        assert tables.measure(t, rows, r) == _indep_measure(t, rows, r) == expected
+    limited = {**rule, "num": {**rule["num"], "where": [["good", ">=", 1]]}}
+    for calculate in (tables.measure, _indep_measure):
+        with pytest.raises(ValueError):
+            calculate(table, range(2), limited)
 
 
 def test_independent_oracle_all_9_semiconductor_drafts_and_month_market(tmp_path):

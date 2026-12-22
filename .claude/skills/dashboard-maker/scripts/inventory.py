@@ -216,9 +216,15 @@ def profile(shape, values, title, catalog, source=None):
     result = {"type": "unknown", "summary": "값 확인 필요", "unit": unit,
               "count": 0, "missing": 0, "suggestions": []}
 
+    excluded = int(charts.number(values.get("excluded")) or 0)
+
     def describe(category, summary, count, missing, *kinds):
         if missing:
             summary += f" · 결측 {missing}개"
+        # Source rows left out of the calculation. The values themselves may all be there.
+        if excluded:
+            summary += f" · 결측 {excluded}개 제외"
+            result["excluded"] = excluded
         result.update(type=category, summary=summary, count=count, missing=missing)
         for kind in kinds:
             target = catalog[kind]

@@ -115,6 +115,12 @@ def select(table, conditions, rows=None):
     return list(chosen)
 
 
+def complete_pairs(table, rows, rule):
+    """The rows a "blank": "pair" ratio counts: both of its columns are filled."""
+    cells = [index(table, rule[k].get("col")) for k in ("num", "den")]
+    return [r for r in rows if all(table["rows"][r][at] is not None for at in cells)]
+
+
 def measure(table, rows, rule):
     """Return (value, number of blank cells left out)."""
     require(isinstance(rule, dict), "계산 방법을 적어 주세요.")
@@ -127,8 +133,7 @@ def measure(table, rows, rule):
         require(op == "ratio" and rule["blank"] == "pair" and all(
             isinstance(rule.get(k), dict) and rule[k].get("op") == "sum" and not rule[k].get("where") for k in ("num", "den")),
             "빈칸 있는 행 제외는 조건 없는 합계끼리 나누는 비율에만 쓸 수 있어요.")
-        cells = [index(table, rule[k].get("col")) for k in ("num", "den")]
-        complete = [r for r in rows if all(table["rows"][r][at] is not None for at in cells)]
+        complete = complete_pairs(table, rows, rule)
         left_out, rows = len(rows) - len(complete), complete
     if op == "rows":
         return len(rows), 0
@@ -260,10 +265,12 @@ def explain(data, item):
         op, scope = rule["op"], conditions(rule.get("where", []))
         if op == "ratio":
             body = f"{text(rule['num'])} ÷ {text(rule['den'])}"
-            if rule.get("blank") == "pair":
-                body = f"({body} · 빈칸 있는 행 제외)"
+            notes = ["빈칸 있는 행 제외"] if rule.get("blank") == "pair" else []
+            notes += [f"조건 {scope}"] if scope else []
+            if notes:
+                body = f"({' · '.join([body, *notes])})"
         elif op == "rows":
-            body = "행 수"
+            body = f"행 수({scope})" if scope else "행 수"
         else:
             body = f"{SIMPLE[op]}({name(rule['col'])}{' · ' + scope if scope else ''})"
             if op == "outside":
@@ -701,6 +708,9 @@ def trace(data, item, at=None):
         rows = [r for r in line[at[0]] if r in across[at[1]]]
     rule = item["measure"]
     rows = select(table, rule.get("where", []), rows)
+    if rule.get("blank") == "pair":
+        # With nothing left to count, keep the rows whose blanks explain it.
+        rows = complete_pairs(table, rows, rule) or rows
     cell = None
     if rule["op"] in DIRECT and rule.get("scale", 1) == 1 and (shape == "single" or at is not None):
         known = [r for r in rows if table["rows"][r][index(table, rule["col"])] is not None]
@@ -853,8 +863,8 @@ def from_text(text, name, *, keep=()):
     return {"name": name, "columns": columns, "rows": [list(row) for row in zip(*cells)]}, left_out
 
 
-def summarize(table, by, sums):
-    """Group a large table before it goes into the draft."""
+def summarize(table, by, sums, pairs=()):
+    """Group a large table before it goes into the draft. `pairs` names columns that must be blank together."""
     def find(title):
         found = next((i for i, c in enumerate(table["columns"]) if title in (c["name"], c["key"])), None)
         require(found is not None, f"‘{title}’ 열을 찾을 수 없어요.")
@@ -864,6 +874,15 @@ def summarize(table, by, sums):
     found = {}
     for row in table["rows"]:
         found.setdefault(tuple(row[i] for i in keys), []).append(row)
+    title_at = {c["name"]: i for i, c in enumerate(table["columns"])}
+    for a, b in pairs:
+        if title_at.get(a) not in amounts or title_at.get(b) not in amounts:
+            continue
+        broken = [key for key, members in found.items() if len(members) > 1
+                  and any(m[title_at[a]] is None or m[title_at[b]] is None for m in members)]
+        require(not broken, f"‘{a}’이나 ‘{b}’ 칸이 빈 행이 있어 묶어서 더할 수 없어요: "
+                f"{', '.join(' · '.join(map(label, key)) for key in broken[:3])}{f' 외 {len(broken) - 3}개' if len(broken) > 3 else ''}. "
+                "빈칸을 채우거나 묶지 않은 표로 바꿔 주세요.")
     rows = []
     for key, members in found.items():
         totals = []
@@ -914,11 +933,11 @@ def _strict_num_cell(raw_val, expected_unit):
     return out, unit
 
 
-def read_replacement(text, existing_table, *, by=(), sums=()):
+def read_replacement(text, existing_table, *, by=(), sums=(), pairs=()):
     """Read replacement CSV/TSV strictly using existing_table's column types, units, and keys."""
     if by or sums:
         raw_table, left_out = from_text(text, existing_table["name"])
-        summarized = summarize(raw_table, list(by), list(sums))
+        summarized = summarize(raw_table, list(by), list(sums), pairs)
         buf = io.StringIO()
         writer = csv.writer(buf)
         writer.writerow([c["name"] + (f"({c['unit']})" if c.get("unit") else "") for c in summarized["columns"]])
@@ -1133,7 +1152,9 @@ def refresh_draft(source, file_texts, *, asof=None, given=False, same_source=Fal
     given_warning = False
     for t_key, csv_text in file_texts.items():
         old_tbl = data["tables"][t_key]
-        new_rows, meta = read_replacement(csv_text, old_tbl, by=by, sums=sums)
+        pairs = {tuple(column(old_tbl, item["measure"][k]["col"])["name"] for k in ("num", "den"))
+                 for item in data["items"].values() if item["table"] == t_key and item.get("measure", {}).get("blank") == "pair"}
+        new_rows, meta = read_replacement(csv_text, old_tbl, by=by, sums=sums, pairs=sorted(pairs))
         extra_columns.extend(meta["extra_columns"])
         assumed_units.extend(meta["assumed_units"])
         next_tbl = next_data["tables"][t_key]

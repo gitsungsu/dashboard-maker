@@ -1216,6 +1216,7 @@ def test_h30_word_boundaries_and_natural_korean_wording():
     met = part("series", {"unit": "nm", "limits": {"lower": 49, "upper": 51},
                           "series": [{"label": f"{i:02d}:00", "value": v} for i, v in enumerate((50.1, 50.0, None, 50.3, 50.6, 50.7, 51.2, 50.9), 6)]})
     temp = part("single", {"value": 50.5, "target": 50, "unit": "°C"}, "온도")
+    cool = part("single", {"value": 49.5, "target": 50, "unit": "°C"}, "온도")
     cases = [
         # P1-3: 1-syllable substring false positives must be rejected
         (steps, "선폭 70nm입니다", False), (met, "선폭 1.2nm입니다", False),
@@ -1228,7 +1229,7 @@ def test_h30_word_boundaries_and_natural_korean_wording():
         (met, "최고와 최저 사이 1.2nm입니다", True),
         (steps, "10nm만큼 늘었어요", True), (steps, "10nm 정도 올랐어요", True),
         (met, "0.3nm만큼 줄었어요", True), (met, "규격 외 1건입니다", True),
-        (temp, "목표에 0.5°C 못 미쳐요", True), (temp, "현재 온도가 0.5°C입니다", False),
+        (temp, "목표에 0.5°C 못 미쳐요", False), (cool, "목표에 0.5°C 못 미쳐요", True), (temp, "현재 온도가 0.5°C입니다", False),
     ]
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -1326,7 +1327,7 @@ def test_h31_target_gap_is_not_accepted_as_the_target_itself():
         ("1.2nm 목표보다 높은 이유는?", False), ("1.2nm 목표와 비교하면?", False), ("1.2nm 목표에서 벗어난 이유는?", False),
         ("목표는 50nm인가?", True), ("목표보다 1.2nm 높은 이유는?", True), ("목표 50nm 대비 1.2nm 차이", True),
         ("목표 대비 1.2nm", True), ("목표값보다 1.2nm", True), ("목표와 1.2nm 차이", True), ("목표까지 1.2nm", True),
-        ("목표에 1.2nm 못 미친 이유는?", True), ("1.2nm 초과한 이유는?", True), ("목표 미달 1.2nm", True),
+        ("목표에 1.2nm 못 미친 이유는?", False), ("1.2nm 초과한 이유는?", True), ("목표 미달 1.2nm", False),
     ]
     with sync_playwright() as p:
         browser = p.chromium.launch()
@@ -1340,3 +1341,210 @@ def test_h31_target_gap_is_not_accepted_as_the_target_itself():
             });""", [text for text, _ in cases])
         browser.close()
     assert dict(zip([text for text, _ in cases], got)) == dict(cases)
+
+
+def _yield(n=1):
+    import tables
+    from htmldoc import Document
+    source = (ROOT / "assets" / "semiconductor" / "yield" / f"{n}.html").read_text(encoding="utf-8")
+    return source, tables.load(Document(source))
+
+
+def test_h32_grouped_replacement_never_splits_a_yield_pair():
+    import tables
+    source, _ = _yield()
+    head = "웨이퍼,검사,양품\n"
+    refresh = lambda text, **k: tables.refresh_draft(source, {"wafer": head + text}, same_source=True, force=True, apply_changes=True, **k)
+    grouped = {"by": ["웨이퍼"], "sums": ["검사", "양품"]}
+    with pytest.raises(ValueError, match="W01"):
+        refresh("W01,,490\nW01,500,450\nW02,500,485\nW03,400,360\n", **grouped)
+    # Nothing is lost when a group is complete, or is one row that keeps its blank.
+    after, _ = refresh("W01,250,240\nW01,250,250\nW02,,485\nW03,400,360\n", **grouped)
+    from htmldoc import Document
+    data = tables.load(Document(after))
+    assert tables.compute(data, data["items"]["main"]) == ({"value": round(850 / 900 * 100, 10)}, 1)
+    plain, _ = refresh("W01,,490\nW01,500,450\nW02,500,485\nW03,400,360\n")
+    data = tables.load(Document(plain))
+    assert tables.compute(data, data["items"]["main"]) == ({"value": 92.5}, 1)
+    assert tables.compute(data, data["items"]["comparison"])[0]["series"][0] == {"label": "W01", "value": 90}
+
+
+def test_h32_yield_drafts_pair_every_yield_and_mixed_groups_show_it():
+    import json
+    import tables
+    plan = json.loads((ROOT / "assets" / "semiconductor" / "yield" / "plan.json").read_text(encoding="utf-8"))
+    wanted = {"main", "comparison"}
+    assert {k for k, v in plan["data"].items() if v.get("compute", {}).get("measure", {}).get("blank") == "pair"} == wanted
+    for n in (1, 2, 3):
+        _, data = _yield(n)
+        assert {k for k, v in data["items"].items() if v.get("measure", {}).get("blank") == "pair"} == wanted
+        data["tables"]["wafer"]["rows"] = [["W01", None, 490], ["W01", 500, 485], ["W02", 500, 450]]
+        assert tables.compute(data, data["items"]["comparison"]) == (
+            {"series": [{"label": "W01", "value": 97}, {"label": "W02", "value": 90}]}, 1)
+
+
+def test_h32_excluded_rows_are_the_missing_count_of_a_computed_number():
+    import parts
+    from playwright.sync_api import sync_playwright
+    catalog = parts.catalog()
+    def card(values):
+        values = {"unit": "%", **values}
+        return {"values": values, "profile": inventory.profile("single", values, "수율", catalog), "title": "수율"}
+    left, whole = card({"value": 95.5333, "excluded": 1}), card({"value": 96.15})
+    cases = [(left, "결측 1개 제외", 1, True), (left, "결측 0개 제외", 0, False), (left, "결측 2개 제외", 2, False),
+             (whole, "결측 0개", 0, True), (whole, "결측 1개 제외", 1, False)]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const ideas = make([]);
+            return arg.map(([part, why, value]) => {
+                document.body.innerHTML = "";
+                const node = document.createElement("div");
+                node.setAttribute("data-values", JSON.stringify(part.values));
+                document.body.append(node);
+                ideas.setItems([{id: "p", node, ...part}]);
+                const idea = {first: "p", why};
+                return [ideas.verifyIdeaText(idea, ideas.buildVerificationPool(idea, null)).valid,
+                        ideas.evaluateEvidence({op: "missing", value}, part.profile, "p").valid];
+            });""", [[a, b, c] for a, b, c, _ in cases])
+        browser.close()
+    assert got == [[ok, ok] for *_, ok in cases]
+    assert "결측 1개" in left["profile"]["summary"]
+
+
+def test_h32_a_blank_in_the_draft_reaches_the_suggestion_profile():
+    import inventory as inv
+    import tables
+    from htmldoc import Document
+    source, data = _yield()
+    data["tables"]["wafer"]["rows"][0][1] = None
+    changed = tables.apply(source, data)
+    changed = changed if isinstance(changed, str) else changed[0]
+    main = [p for p in inv.inventory(Document(changed)).values() if p.get("key") == "main"]
+    assert main and all((p.get("excluded"), p["missing"]) == (1, 0) for p in main)
+
+
+def test_h32_evidence_rows_are_the_rows_that_were_counted():
+    import questions
+    import tables
+    _, data = _yield()
+    data["tables"]["wafer"]["rows"][0][1] = None
+    item = data["items"]["main"]
+    assert tables.trace(data, item)["rows"] == [1, 2, 3]
+    # With nothing left to count, point at the rows whose blanks explain it.
+    assert tables.trace(data, data["items"]["comparison"], "W01")["rows"] == [0]
+    data["tables"]["wafer"]["rows"] = [["W01", None, 490], ["W01", 500, 490], ["W02", 500, 450]]
+    q = next(q for q in questions.from_data(data)["questions"] if q["kind"] == "extremum")
+    assert q["evidence"]["rows"] == [1]
+
+
+def test_h32_formula_names_the_conditions_of_ratios_and_row_counts():
+    import tables
+    _, data = _yield()
+    item = data["items"]["main"]
+    item["measure"]["where"] = [["wafer", "!=", "W01"]]
+    assert "웨이퍼 != W01" in tables.explain(data, item)
+    count = {"table": "wafer", "shape": "single", "measure": {"op": "rows", "where": [["wafer", "=", "W02"]]}}
+    assert tables.explain(data, count) == "행 수(웨이퍼 = W02) · 표 ‘웨이퍼 검사’"
+
+
+def test_h32_change_is_exact_on_a_huge_baseline():
+    import random
+    from fractions import Fraction
+    base = 10_000_000_000_000
+    q = _h26([["2026-01", "A", "CVD", base], ["2026-01", "B", "CVD", base],
+              ["2026-02", "A", "CVD", base + 0.06], ["2026-02", "B", "CVD", base + 0.09]], {"s": _sum_item(scale=1e-6)})[0]
+    assert [(f["label"], f["value"]) for f in q["facts"][:2]] == [("B", 9e-8), ("전체 증감", 1.5e-7)]
+    rng = random.Random(32)
+    for _ in range(60):
+        base, scale = rng.choice([0, 10**6, 10**12, 10**13]), rng.choice([1, 1e-9, 0.001, 100])
+        rows = [[m, g, "CVD", base + rng.randint(0, 99) / 100] for m in ("2026-01", "2026-02") for g in "ABC"]
+        q = next((q for q in _h26(rows, {"s": _sum_item(scale=scale)}) if q["kind"] == "change"), None)
+        cell = {(m, g): Fraction(repr(v)) for m, g, _, v in rows}
+        moved = {g: (cell["2026-02", g] - cell["2026-01", g]) * Fraction(repr(scale)) for g in "ABC"}
+        total = sum(moved.values())
+        if not total or q is None:
+            continue
+        top = max((d for d in moved.values() if d * total > 0), key=abs)
+        *leaders, overall = [f for f in q["facts"] if f["label"] in {*moved, "전체 증감"}]
+        assert overall["value"] == float(total)
+        assert {f["label"]: f["value"] for f in leaders} == {g: float(d) for g, d in moved.items() if d == top}
+
+
+def test_h32_target_gap_on_a_huge_value_is_not_rounded_away():
+    import questions
+    assert questions.exact(10_000_000_000_000.06) - questions.exact(10_000_000_000_000) == questions.Decimal("0.06")
+    assert questions.exact(12345678.300000001) == questions.Decimal("12345678.3")
+
+
+def test_h32_target_words_name_the_right_number():
+    import parts
+    from playwright.sync_api import sync_playwright
+    catalog = parts.catalog()
+    def card(value, target, unit):
+        values = {"value": value, "target": target, "unit": unit}
+        return {"values": values, "profile": inventory.profile("single", values, "카드", catalog), "title": "카드"}
+    above, below = card(51.2, 50, "nm"), card(81.25, 85, "%")
+    cases = [
+        # The gap or the current value stated as the target, and the target stated as the gap or the current value.
+        (above, "목표 1.2nm와의 차이는 얼마인가요?", False), (above, "목표 1.2nm와의 차이는 50nm입니다", False),
+        (above, "목표는 51.2nm입니다", False), (above, "목표 50nm와의 차이는 50nm입니다", False),
+        (above, "목표보다 51.2nm 높아요", False), (above, "현재 값은 50nm입니다", False), (above, "1.2nm는 목표보다 높아요", False),
+        (above, "목표는 50nm, 현재 51.2nm입니다", True), (above, "목표 50nm와의 차이는 1.2nm입니다", True),
+        (above, "51.2nm로 목표보다 높아요", True), (above, "목표 50nm를 넘은 51.2nm입니다", True),
+        (above, "51.2nm는 목표 대비 초과분입니다", False), (below, "85%는 목표 미달이에요", False),
+        (below, "가동률 81.25%는 목표 미달이에요", True), (above, "51.2nm는 목표 초과예요", True), (above, "1.2nm는 목표 초과예요", True),
+        (below, "현재 3.75%p 부족해요", True), (above, "지금 1.2nm 초과했어요", True),
+        (below, "목표까지 3.75%p 높이려면?", True), (above, "목표까지 1.2nm 낮추려면?", True),
+        # The wrong direction.
+        (above, "목표보다 1.2nm 낮아요", False), (above, "목표에 1.2nm 못 미쳐요", False), (above, "목표 미달 1.2nm", False),
+        (above, "목표보다 1.2nm 더 높아요", True), (above, "목표를 1.2nm 넘었어요", True), (above, "1.2nm 초과했어요", True),
+        (below, "목표보다 3.75%p 높아요", False), (below, "목표에 3.75%p 못 미쳐요", True), (below, "목표 3.75%p 미달", True),
+        # Natural wording, including the sentence the code itself writes.
+        (above, "1.2nm만큼 목표를 초과했어요", True), (above, "1.2nm가 목표와의 차이입니다", True),
+        (above, "1.2nm는 목표 대비 초과분입니다", True), (above, "1.2nm만큼 목표보다 높아요", True),
+        (below, "81.25%는 목표 85%보다 3.75%p 낮아요", True), (above, "51.2nm는 목표 50nm보다 1.2nm 높아요", True),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const ideas = make([]);
+            return arg.map(([part, why]) => {
+                ideas.setItems([{id: "p", node: document.createElement("div"), ...part}]);
+                const idea = {first: "p", why};
+                return ideas.verifyIdeaText(idea, ideas.buildVerificationPool(idea, null)).valid;
+            });""", [[part, text] for part, text, _ in cases])
+        # The sentences of the target questions pass against their own facts.
+        import questions
+        table = {"name": "t", "grain": "g", "asof": "a", "columns": [{"key": "v", "name": "값", "type": "number", "unit": "%"}], "rows": [[81.25]]}
+        data = {"tables": {"t": table}, "items": {"m": {"table": "t", "shape": "single", "measure": {"op": "last", "col": "v"}}}}
+        qs = questions.from_data(data, {"m": {"part": "p", "title": "가동률", "unit": "%", "target": 85,
+                                              "targets": [{"part": "p", "title": "가동률", "unit": "%", "target": 85}]}})["questions"]
+        q = next(q for q in qs if q["kind"] == "target")
+        own = _ideas_functions(browser.new_page(), """
+            const ideas = make([arg.q]);
+            ideas.setItems([{id: "p", node: document.createElement("div"), ...arg.part}]);
+            return [arg.q.answer, arg.q.answer.replace("낮아요", "높아요"), "목표 {차이}와의 차이는 {목표}입니다"].map(why => {
+                const idea = {first: "p", why};
+                return ideas.verifyIdeaText(idea, ideas.buildVerificationPool(idea, arg.q)).valid;
+            });""", {"q": q, "part": below})
+        browser.close()
+    assert [(text, ok) for (_, text, _), ok in zip(cases, got)] == [(text, ok) for _, text, ok in cases]
+    assert own == [True, False, False]
+
+
+def test_h32_compatibility_units_are_read_as_units():
+    from playwright.sync_api import sync_playwright
+    cases = [("5㎕", True), ("5 ㎕", True), ("5µL", True), ("5", True), ("5mL", False), ("5㎖", False), ("5㎎", False), ("5㎚", False)]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const ideas = make([]);
+            ideas.setItems([{id: "p", title: "주입량", node: document.createElement("div"), profile: {
+                type: "single", shape: "single", axis: [], missing: 0, count: 1, unit: "µL", stats: {value: 5}}}]);
+            return arg.map(why => {
+                const idea = {first: "p", why};
+                return ideas.verifyIdeaText(idea, ideas.buildVerificationPool(idea, null)).valid;
+            });""", [text for text, _ in cases])
+        browser.close()
+    assert list(zip([text for text, _ in cases], got)) == cases
