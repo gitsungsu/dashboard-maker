@@ -3,3 +3,4 @@ __pycache__/
 .pytest_cache/
 .omc/
 .claude/settings.local.json
+/HANDOFF.md
