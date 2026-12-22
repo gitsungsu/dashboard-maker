@@ -85,6 +85,46 @@ def drawers(draw, modes):
     return {mode: lambda v, m=mode: draw(v, m) for mode in modes.split()}
 
 
+def filter_controls(values):
+    control = values.get("control")
+    if not isinstance(control, dict) or not control.get("table") or not control.get("column"):
+        return ('<label>구역 <select class="dm-control"><option>전체</option><option>가 구역</option></select></label>'
+                '<label>상태 <select class="dm-control"><option>전체</option><option>가동</option><option>점검</option></select></label>')
+    label = escape(str(values.get("control_label") or control["column"]))
+    t = escape(str(control["table"]), quote=True)
+    c = escape(str(control["column"]), quote=True)
+    options = values.get("control_options") or []
+    opts_html = "".join(
+        f'<option value="{escape(str(opt), quote=True)}">{escape(str(opt))}</option>'
+        for opt in options
+    )
+    return (f'<label>{label} <select class="dm-control" data-filter-table="{t}" '
+            f'data-filter-column="{c}" data-filter-role="category">'
+            f'<option value="">전체</option>{opts_html}</select></label>')
+
+
+def date_range_controls(values):
+    control = values.get("control")
+    if not isinstance(control, dict) or not control.get("table") or not control.get("column"):
+        return ('<label>시작일 <input type="date" class="dm-control" value="2026-12-10"></label>'
+                '<label>종료일 <input type="date" class="dm-control" value="2026-12-16"></label>')
+    t = escape(str(control["table"]), quote=True)
+    c = escape(str(control["column"]), quote=True)
+    options = [str(opt) for opt in (values.get("control_options") or [])]
+    start_opts = "".join(
+        f'<option value="{escape(opt, quote=True)}"' + (" selected" if i == 0 else "") + f'>{escape(opt)}</option>'
+        for i, opt in enumerate(options)
+    )
+    end_opts = "".join(
+        f'<option value="{escape(opt, quote=True)}"' + (" selected" if i == len(options) - 1 else "") + f'>{escape(opt)}</option>'
+        for i, opt in enumerate(options)
+    )
+    return (f'<label>시작 <select class="dm-control" data-filter-table="{t}" '
+            f'data-filter-column="{c}" data-filter-role="start">{start_opts}</select></label>'
+            f'<label>끝 <select class="dm-control" data-filter-table="{t}" '
+            f'data-filter-column="{c}" data-filter-role="end">{end_opts}</select></label>')
+
+
 DRAW = {
     **drawers(charts.trend, "line bar area spc-line spc-points"),
     **drawers(charts.horizontal, "rank-bar rank-dot pareto-bars pareto-share"),
@@ -96,6 +136,8 @@ DRAW = {
     **drawers(readings.stack, "stack-total stack-share"),
     **drawers(readings.timeline, "timeline-bars timeline-list"),
     **drawers(readings.records, "strip strip-detail log-time log-detail"),
+    "filter-controls": filter_controls,
+    "date-range": date_range_controls,
     **drawers(rows, "table table-numbered list rank-number rank-reading"),
 }
 

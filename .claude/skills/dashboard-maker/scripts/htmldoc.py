@@ -300,7 +300,7 @@ STYLE_RULES = {
 }
 
 
-def data_fragment(doc, node, new_values, extra_fields):
+def data_fragment(doc, node, new_values, extra_fields, *, mark_modified=True):
     """Redraw one part with new data, keeping its style, wording, provenance, and nested parts."""
     import parts
     source = doc.source
@@ -316,21 +316,23 @@ def data_fragment(doc, node, new_values, extra_fields):
             new_fields[f_key] = f_val
     if meta["shape"] == "single":
         scalar_val = parts.readings.scalar(new_values)
-        new_fields["value"] = parts.charts.fmt(scalar_val)
-        if "unit" in new_values:
+        if "value" not in extra_fields:
+            new_fields["value"] = parts.charts.fmt(scalar_val)
+        if "unit" in new_values and "unit" not in extra_fields:
             new_fields["unit"] = str(new_values.get("unit") or "")
-    if new_fields.get("delta", "").strip() and "delta" not in extra_fields:
-        def goal(vals):
-            return f"목표 {vals['target']}{vals.get('unit') or ''}" if vals.get("target") is not None else ""
-        if fields["delta"] == goal(old_values):
-            new_fields["delta"] = goal(new_values)
-        else:
-            basis = old_values.get("delta_basis") or parts.comparison_basis(old_values)
+    if mark_modified:
+        if new_fields.get("delta", "").strip() and "delta" not in extra_fields:
+            def goal(vals):
+                return f"목표 {vals['target']}{vals.get('unit') or ''}" if vals.get("target") is not None else ""
+            if fields["delta"] == goal(old_values):
+                new_fields["delta"] = goal(new_values)
+            else:
+                basis = old_values.get("delta_basis") or parts.comparison_basis(old_values)
+                new_values.pop("delta_basis", None)
+                if parts.comparison_basis(new_values) != basis:
+                    new_values["delta_basis"] = basis
+        elif "delta" in extra_fields:
             new_values.pop("delta_basis", None)
-            if parts.comparison_basis(new_values) != basis:
-                new_values["delta_basis"] = basis
-    elif "delta" in extra_fields:
-        new_values.pop("delta_basis", None)
     old_unit = str(old_values.get("unit") or "")
     new_unit = str(new_values.get("unit") or "")
     if "asof" in new_fields and old_unit and new_unit and old_unit != new_unit:
@@ -339,7 +341,7 @@ def data_fragment(doc, node, new_values, extra_fields):
     new_asof = str(new_values.get("asof") or "")
     if "asof" in new_fields and old_asof and new_asof and old_asof != new_asof:
         new_fields["asof"] = new_fields["asof"].replace(old_asof, new_asof)
-    if data_changed and not old_values.get("fake") and isinstance(old_values.get("source"), dict):
+    if mark_modified and data_changed and not old_values.get("fake") and isinstance(old_values.get("source"), dict):
         new_values["source"] = old_values["source"]
         new_values["fake"] = False
         new_values["user_modified"] = True

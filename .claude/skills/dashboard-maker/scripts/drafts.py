@@ -126,6 +126,9 @@ def validate(plan):
             require((item_id is None and kind["shape"] == "none") or
                     (item_id is not None and data[item_id]["shape"] == kind["shape"]),
                     f"{kind['name']}에 맞는 데이터 형식을 골라 주세요.")
+            if part.get("control") is not None:
+                require(item_id is None, "필터 부품에는 데이터 항목 대신 control만 적어 주세요.")
+                tables.validate_control(plan, part["kind"], part["variant"], part["control"])
             if item_id is not None:
                 used.add(item_id)
                 issue = parts.incompatibility(kind, kind, values_for(item_id, data[item_id]))
@@ -231,10 +234,12 @@ def draft_page(plan, draft):
     for part in draft["parts"]:
         kind = library[part["kind"]]
         key = part.get("data")
-        values = values_for(key, plan["data"][key]) if key else {}
+        values = values_for(key, plan["data"][key]) if key else (
+            tables.control_values(data, part["control"]) if part.get("control") else {}
+        )
         fields = dict(part.get("fields", {}))
         fields.setdefault("title", values.get("label", plan["name"] if kind["kind"] == "header" else kind["name"]))
-        if values:
+        if key:
             origin = "공개 자료 · " + values["source"]["name"] if not values["fake"] else "가짜 데이터"
             fields["asof"] = f"{origin} · 단위 {values['unit']} · 기준 {values['asof']}"
             fields["asof"] = tables.note_excluded(fields["asof"], values.get("excluded"))

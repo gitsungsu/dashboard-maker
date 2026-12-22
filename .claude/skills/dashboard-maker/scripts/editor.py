@@ -33,6 +33,7 @@ def overlay_source():
     return ("(() => {\nconst __dmRenderChecks = " + render_js + ";\n"
             + read(UI / "icons.js") + "\n"
             + read(UI / "data_editor.js") + "\n"
+            + read(UI / "source_table.js") + "\n"
             + read(UI / "studio.js") + "\n"
             + read(UI / "ideas.js") + "\n"
             + read(UI / "overlay.js") + "\n})();")
@@ -281,6 +282,7 @@ class Editor:
             "layout": "추천 배치 적용",
             "rebind": "원본 표 수정",
             "detach": f"원본 표와 연결 끊기 · {name}",
+            "connect": f"필터 연결 · {name}",
             "theme": f"테마 · {name}",
             "batch": f"다중 편집 · {name}",
             "autofix": f"품질 자동 보정 · {name}",
@@ -324,6 +326,7 @@ class Editor:
             "layout": layout.describe(doc),
             "inventory": inventory.inventory(doc),
             "theme": layout.theme_info(doc),
+            "hasTable": bool(tables.load(doc)),
             "external": self.state["external"],
             "index": self.state["index"],
             "undo": self.state["index"] > 0,
@@ -444,11 +447,14 @@ class Editor:
                 links = {node.id: item for node, _, item in tables.bound(doc, stored)}
                 if action == "table":
                     return {"tables": stored["tables"], "edits": stored.get("edits", []),
-                            "formulas": {key: tables.explain(stored, item) for key, item in links.items()}}
+                            "formulas": {key: tables.explain(stored, item) for key, item in links.items()},
+                            "filterable": tables.filterable_columns(stored)}
                 if data["id"] not in links:
                     raise ValueError("원본 표와 연결된 부품이 아니에요.")
                 return {**tables.trace(stored, links[data["id"]], data.get("at")),
                         "formula": tables.explain(stored, links[data["id"]])}
+            if action == "view":
+                return tables.view(self.source, data.get("filters", []))
             if action == "part":
                 node = doc.parts[data["id"]]
                 fields, values = parts.data(doc, node)
@@ -530,6 +536,8 @@ class Editor:
             elif action == "rebind":
                 source, changed = tables.set_cells(self.source, data["edits"])
                 result = {"name": "원본 표", "selected": data.get("selected"), "changed": changed}
+            elif action == "connect":
+                source, result = tables.connect_control(self.source, data["id"], data.get("table"), data.get("column"))
             elif action == "detach":
                 source, result = tables.detach(self.source, data["id"])
             elif action == "set_data":
@@ -628,6 +636,7 @@ class Handler(BaseHTTPRequestHandler):
                     + json.dumps({"mode": "draft", "token": server.token, "version": digest(source),
                                   "layout": layout.describe(doc), "inventory": inventory.inventory(doc),
                                   "theme": layout.theme_info(doc),
+                                  "hasTable": bool(tables.load(doc)),
                                   "ideas": read_ideas(server.editor.draft.with_suffix(".ideas.json")),
                                   "css": read(UI / "overlay.css"),
                                   "partsCSS": read(parts.ASSETS / "parts.css")}).replace("<", "\\u003c")

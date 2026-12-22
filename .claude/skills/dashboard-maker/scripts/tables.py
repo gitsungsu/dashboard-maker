@@ -381,6 +381,37 @@ def apply(source, data):
                  if not any(child.id in pending for child in doc.descendants(change[0]))}
         current = splice(current, [(node.start, node.end, fragment) for node, fragment in ready.values()])
         changed.update(ready)
+    # Refresh any connected filter controls whose option list changed after cell edits.
+    doc_ctrl = Document(current)
+    ctrl_changes = []
+    for node in doc_ctrl.parts.values():
+        vals = json.loads(node.attrs.get("data-values", "{}"))
+        ctrl = vals.get("control") if isinstance(vals, dict) else None
+        if not isinstance(ctrl, dict):
+            continue
+        tbl = data["tables"].get(ctrl.get("table"))
+        if not tbl:
+            continue
+        col_def = next((c for c in tbl["columns"] if c["key"] == ctrl.get("column")), None)
+        if not col_def:
+            continue
+        next_opts = control_options(tbl, col_def["key"])
+        if next_opts != vals.get("control_options") or col_def["name"] != vals.get("control_label"):
+            fields, _ = parts.data(doc_ctrl, node)
+            updated_vals = {**vals, "control_label": col_def["name"], "control_options": next_opts}
+            fragment = parts.render(
+                node.attrs["data-part"], node.attrs["data-variant"],
+                part_id=node.id, name=node.name, slot=node.attrs["data-slot"],
+                style=node.attrs.get("style", ""), fields=fields, values=updated_vals,
+            )
+            if node.attrs.get("data-user-choice") == "true":
+                from htmldoc import with_attrs
+                root = Document(fragment).parts[node.id]
+                fragment = with_attrs(fragment[:root.body], {"data-user-choice": "true"}) + fragment[root.body:]
+            ctrl_changes.append((node.start, node.end, fragment))
+            changed.add(node.id)
+    if ctrl_changes:
+        current = splice(current, ctrl_changes)
     # Everything but the table and the recomputed parts must stay byte for byte.
     guard(source, current, changed)
     if data != before:
@@ -388,6 +419,182 @@ def apply(source, data):
         current = splice(current, [(node.body, node.close, encode(data))])
     require(not issues(Document(current)), "표를 고친 뒤 계산이 맞지 않아서 적용하지 않았어요.")
     return current, sorted(changed)
+
+
+# ---------- 필터 연결과 실시간 필터 보기 ----------
+
+CONTROL_TARGETS = {
+    ("filter-bar", "controls"): "category",
+    ("date-range", "dates"): "time",
+}
+
+
+def control_options(table, col_key):
+    at = index(table, col_key)
+    seen = []
+    for row in table["rows"]:
+        val = row[at]
+        if val is not None and val not in seen:
+            seen.append(val)
+    return seen
+
+
+def validate_control(data, kind, variant, control):
+    import inventory
+    expected_type = CONTROL_TARGETS.get((kind, variant))
+    require(expected_type, "이 부품에는 필터를 연결할 수 없어요.")
+    require(isinstance(data, dict) and data.get("tables"), "원본 표가 있는 시안에서만 필터를 연결할 수 있어요.")
+    require(isinstance(control, dict) and isinstance(control.get("table"), str)
+            and isinstance(control.get("column"), str), "필터로 쓸 표와 열을 골라 주세요.")
+    table = data["tables"].get(control["table"])
+    require(table, f"‘{control['table']}’ 표를 찾을 수 없어요.")
+    col = column(table, control["column"])
+    require(col["type"] == expected_type,
+            f"이 부품은 {'구분' if expected_type == 'category' else '시간'} 열에만 연결할 수 있어요.")
+    opts = control_options(table, col["key"])
+    if expected_type == "time":
+        require(inventory.analyze_time_labels(opts)["status"] == "valid",
+                f"‘{col['name']}’ 열의 시간 순서가 확인되지 않아 기간 필터에 연결할 수 없어요.")
+    return table, col, opts
+
+
+def control_values(data, control):
+    table, col, opts = validate_control(data, "filter-bar" if column(data["tables"][control["table"]], control["column"])["type"] == "category" else "date-range",
+                                        "controls" if column(data["tables"][control["table"]], control["column"])["type"] == "category" else "dates",
+                                        control)
+    return {
+        "control": {"table": control["table"], "column": col["key"]},
+        "control_label": col["name"],
+        "control_options": opts,
+    }
+
+
+def filterable_columns(data):
+    import inventory
+    out = {"category": [], "time": []}
+    for t_key, table in (data or {}).get("tables", {}).items():
+        for col in table["columns"]:
+            if col["type"] == "category":
+                out["category"].append({"table": t_key, "table_name": table["name"],
+                                        "column": col["key"], "column_name": col["name"]})
+            elif col["type"] == "time":
+                opts = control_options(table, col["key"])
+                if inventory.analyze_time_labels(opts)["status"] == "valid":
+                    out["time"].append({"table": t_key, "table_name": table["name"],
+                                        "column": col["key"], "column_name": col["name"]})
+    return out
+
+
+def connect_control(source, part_id, table_key, col_key):
+    from htmldoc import with_attrs
+    doc = Document(source)
+    data = load(doc)
+    require(data, "이 시안에는 원본 표가 없어요.")
+    node = doc.parts[part_id]
+    kind, variant = node.attrs["data-part"], node.attrs["data-variant"]
+    require((kind, variant) in CONTROL_TARGETS, "이 부품에는 필터를 연결할 수 없어요.")
+    fields, values = parts.data(doc, node)
+    next_values = {k: v for k, v in values.items() if k not in {"control", "control_label", "control_options"}}
+    if col_key is not None:
+        _, col, opts = validate_control(data, kind, variant, {"table": table_key, "column": col_key})
+        next_values.update({"control": {"table": table_key, "column": col["key"]},
+                            "control_label": col["name"], "control_options": opts})
+    fragment = parts.render(
+        kind, variant, part_id=node.id, name=node.name, slot=node.attrs["data-slot"],
+        style=node.attrs.get("style", ""), fields=fields, values=next_values,
+    )
+    if node.attrs.get("data-user-choice") == "true":
+        root = Document(fragment).parts[node.id]
+        fragment = with_attrs(fragment[:root.body], {"data-user-choice": "true"}) + fragment[root.body:]
+    after = splice(source, [(node.start, node.end, fragment)])
+    count = guard(source, after, {part_id})
+    return after, {"name": node.name, "selected": part_id, "count": count}
+
+
+def view(source, filters):
+    """Compute filtered part fragments purely in memory without modifying source or provenance."""
+    doc = Document(source)
+    data = load(doc)
+    require(data, "이 시안에는 원본 표가 없어요.")
+    require(isinstance(filters, list), "필터 조건 형식이 올바르지 않아요.")
+    resolved = []
+    for f in filters:
+        require(isinstance(f, dict) and isinstance(f.get("table"), str)
+                and isinstance(f.get("column"), str) and isinstance(f.get("in"), list),
+                "필터 조건을 확인해 주세요.")
+        src_table = data["tables"].get(f["table"])
+        require(src_table, f"‘{f['table']}’ 표를 찾을 수 없어요.")
+        src_col = column(src_table, f["column"])
+        resolved.append({**f, "col_name": src_col["name"], "col_type": src_col["type"]})
+    if not resolved:
+        return {"parts": {}, "skipped": {}, "errors": {}}
+    rendered, skipped, errors, bound_ids = {}, {}, {}, set()
+    for node, values, item in bound(doc, data):
+        bound_ids.add(node.id)
+        part_table = data["tables"][item["table"]]
+        extra_where = []
+        skipped_names = []
+        for f in resolved:
+            if f["table"] == item["table"]:
+                extra_where.append([f["column"], "in", f["in"]])
+            else:
+                match_col = next(
+                    (c for c in part_table["columns"]
+                     if c["name"] == f["col_name"] and c["type"] == f["col_type"]),
+                    None,
+                )
+                if match_col:
+                    extra_where.append([match_col["key"], "in", f["in"]])
+                else:
+                    skipped_names.append(f"{f['col_name']} 필터 적용 안 됨")
+        if skipped_names:
+            skipped[node.id] = " · ".join(skipped_names)
+        if not extra_where:
+            continue
+        eff_item = {**item, "where": [*item.get("where", []), *extra_where]}
+        matched = select(part_table, eff_item["where"])
+        if item["shape"] == "single" and item.get("measure", {}).get("where"):
+            matched = select(part_table, item["measure"]["where"], matched)
+        try:
+            sample, blanks = compute(data, eff_item)
+        except ValueError as err:
+            errors[node.id] = str(err)
+            continue
+        shown = parts.data(doc, node)[0]
+        next_values = {**values, **sample}
+        next_values.pop("excluded", None)
+        if blanks:
+            next_values["excluded"] = blanks
+        extra_fields = {}
+        if "asof" in shown:
+            extra_fields["asof"] = note_excluded(shown["asof"], blanks)
+        # Trap 2: recompute code-written comparison; hide stale hand-written delta during filter view.
+        if item.get("compare"):
+            comp_text = comparison(data, eff_item, str(values.get("unit") or ""))
+            extra_fields["delta"] = comp_text or ""
+        elif shown.get("delta"):
+            extra_fields["delta"] = ""
+        # Trap 3: 0 matching rows must show "해당 자료 없음", never "0".
+        no_rows = len(matched) == 0
+        if no_rows and item["shape"] == "single":
+            next_values["value"] = None
+            extra_fields["value"] = "해당 자료 없음"
+            extra_fields["unit"] = ""
+        # Trap 1: mark_modified=False keeps provenance untouched during filter view.
+        fragment = data_fragment(doc, node, next_values, extra_fields, mark_modified=False)
+        if no_rows and item["shape"] != "single":
+            fragment = fragment.replace("표시할 값이 없어요.", "해당 자료 없음")
+        rendered[node.id] = fragment
+    all_skipped = " · ".join(dict.fromkeys(f"{f['col_name']} 필터 적용 안 됨" for f in resolved))
+    cat = parts.catalog()
+    for node in doc.parts.values():
+        if node.id in bound_ids:
+            continue
+        meta = cat.get(node.attrs.get("data-part"))
+        if not meta or meta.get("shape", "none") == "none":
+            continue
+        skipped[node.id] = all_skipped
+    return {"parts": rendered, "skipped": skipped, "errors": errors}
 
 
 def encode(data):

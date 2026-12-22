@@ -1,4 +1,20 @@
 // Structured live data editor for dashboard-maker parts.
+const STRICT_NUMBER_RE = /^[+-]?(?:(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const LEADING_ZERO_CODE_RE = /^[+-]?0\d/;
+
+function parseStrictNumber(raw) {
+  const trimmed = String(raw ?? "").trim();
+  if (trimmed === "") return {ok: true, value: null};
+  if (LEADING_ZERO_CODE_RE.test(trimmed) || !STRICT_NUMBER_RE.test(trimmed)) {
+    return {ok: false, error: "숫자나 빈칸만 넣을 수 있어요."};
+  }
+  const num = Number(trimmed.replace(/,/g, ""));
+  if (!Number.isFinite(num)) {
+    return {ok: false, error: "숫자나 빈칸만 넣을 수 있어요."};
+  }
+  return {ok: true, value: num};
+}
+
 function resolveScalar(vals) {
   if (!vals || typeof vals !== "object") return null;
   if (Object.prototype.hasOwnProperty.call(vals, "value")) return vals.value;
@@ -11,16 +27,14 @@ function resolveScalar(vals) {
   return null;
 }
 
-function renderDataEditor({container, info, el, button, onApply, onNoChange}) {
+function renderDataEditor({container, info, el, button, onApply, onNoChange, onFocusItem}) {
   if (!info || info.shape === "none" || !info.values) return;
   const shape = info.shape;
   const source = structuredClone ? structuredClone(info.values) : JSON.parse(JSON.stringify(info.values));
   const wrap = el("div", undefined, "data-editor");
   const parseNumOrNull = raw => {
-    const trimmed = String(raw ?? "").trim();
-    if (trimmed === "") return null;
-    const num = Number(trimmed.replace(/,/g, ""));
-    return Number.isFinite(num) ? num : undefined;
+    const res = parseStrictNumber(raw);
+    return res.ok ? res.value : undefined;
   };
   const makeInput = (value, type = "text", label = "") => {
     const inp = el("input");
@@ -47,6 +61,7 @@ function renderDataEditor({container, info, el, button, onApply, onNoChange}) {
   if (shape === "single") {
     const initVal = resolveScalar(source);
     const curVal = makeInput(initVal, "number", "현재 값");
+    curVal.addEventListener("focus", () => onFocusItem?.(null));
     const targetVal = makeInput(source.target ?? "", "number", "목표 값");
     const unitVal = makeInput(source.unit ?? "", "text", "데이터 단위");
     const asofVal = makeInput(source.asof ?? "", "text", "기준 시각");
@@ -85,9 +100,11 @@ function renderDataEditor({container, info, el, button, onApply, onNoChange}) {
         const lInp = makeInput(row.label ?? "", "text", (i + 1) + "행 이름");
         lInp.placeholder = "이름";
         lInp.addEventListener("input", () => { row.label = lInp.value; });
+        lInp.addEventListener("focus", () => onFocusItem?.(row.label));
         const vInp = makeInput(row.value ?? "", isAlert ? "text" : "number", (i + 1) + "행 값");
         vInp.placeholder = "비움=결측";
         vInp.addEventListener("input", () => { row.value = vInp.value; });
+        vInp.addEventListener("focus", () => onFocusItem?.(row.label));
         const del = button("×", () => { list.splice(i, 1); drawRows(); }, "mini-del");
         del.setAttribute("aria-label", (i + 1) + "행 삭제");
         line.append(lInp, vInp, del);
@@ -104,7 +121,7 @@ function renderDataEditor({container, info, el, button, onApply, onNoChange}) {
       const next = {...source, unit: unitVal.value.trim()};
       next.series = list.map((row, idx) => {
         const raw = String(row.value ?? "").trim();
-        if (isAlert && raw !== "" && Number.isNaN(Number(raw.replace(/,/g, "")))) {
+        if (isAlert && raw !== "" && !parseStrictNumber(raw).ok) {
           return {label: String(row.label ?? "").trim() || ("항목 " + (idx + 1)), value: raw};
         }
         const num = parseNumOrNull(raw);
@@ -206,10 +223,13 @@ function renderDataEditor({container, info, el, button, onApply, onNoChange}) {
         const lInp = makeInput(pt.label ?? "", "text", (i + 1) + "점 이름");
         lInp.placeholder = "이름";
         lInp.addEventListener("input", () => { pt.label = lInp.value; });
+        lInp.addEventListener("focus", () => onFocusItem?.(i));
         const xInp = makeInput(pt.x ?? "", "number", (i + 1) + "점 X");
         xInp.addEventListener("input", () => { pt.x = xInp.value; });
+        xInp.addEventListener("focus", () => onFocusItem?.(i));
         const yInp = makeInput(pt.y ?? "", "number", (i + 1) + "점 Y");
         yInp.addEventListener("input", () => { pt.y = yInp.value; });
+        yInp.addEventListener("focus", () => onFocusItem?.(i));
         const del = button("×", () => { list.splice(i, 1); drawRows(); }, "mini-del");
         line.append(lInp, xInp, yInp, del);
         table.append(line);
@@ -237,10 +257,13 @@ function renderDataEditor({container, info, el, button, onApply, onNoChange}) {
         const line = el("div", undefined, "data-row cols-4");
         const lInp = makeInput(ev.label ?? "", "text", (i + 1) + "구간 이름");
         lInp.addEventListener("input", () => { ev.label = lInp.value; });
+        lInp.addEventListener("focus", () => onFocusItem?.(i));
         const sInp = makeInput(ev.start ?? "", "number", (i + 1) + "구간 시작");
         sInp.addEventListener("input", () => { ev.start = sInp.value; });
+        sInp.addEventListener("focus", () => onFocusItem?.(i));
         const eInp = makeInput(ev.end ?? "", "number", (i + 1) + "구간 끝");
         eInp.addEventListener("input", () => { ev.end = eInp.value; });
+        eInp.addEventListener("focus", () => onFocusItem?.(i));
         const del = button("×", () => { list.splice(i, 1); drawRows(); }, "mini-del");
         line.append(lInp, sInp, eInp, del);
         table.append(line);

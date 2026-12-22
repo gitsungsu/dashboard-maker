@@ -302,7 +302,143 @@ python "$skill/scripts/inventory.py" "$skill/assets/semiconductor/metrology/1.ht
 | 화면 | `overlay.js` | 데이터 패널에 계산식과 ‘이 부품만 따로 쓰기’ |
 | 예시 | `assets/semiconductor/*` | 9개 시안을 원본 표 방식으로 다시 만듦. 값 15개는 이전과 같음 |
 
-- 형식은 설계서 4절과 `references/layouts.md`의 ‘원본 표에서 계산하기’에 고정했다. 2단계 화면은 위 API 네 개만 쓰면 된다. 응답 예시는 `tests/test_tables.py`에 있다.
-- `trace`의 `at`: 시계열·항목은 이름, 격자는 `[행, 열]`, 산점도·구간은 순번이다. `cell`이 있으면 바로 고칠 수 있는 칸이고, 없으면 `rows`의 행으로 계산한 값이다.
+- 형식은 설계서 4절과 `references/layouts.md`의 ‘원본 표에서 계산하기’에 고정했다. 2단계의 표 패널은 위 API 네 개로 만들고, 필터에는 새 API가 필요하다. 응답 예시는 `tests/test_tables.py`에 있다.
+- `trace`의 `at`: 시계열·항목은 이름, 격자는 `[행, 열]`, 산점도·구간은 순번이다. `cell`이 있으면 바로 고칠 수 있는 칸이고, 없으면 `rows`의 행으로 계산한 값이다. 산점도·구간은 `cell`이 항상 없고 `rows`의 한 행이 그 점이다.
 - 전체 테스트 450개 통과, 4개 건너뜀. 1단계도 `studio-v4`에 커밋했다.
-- **다음:** AGY가 설계서 7절 2단계(원본 표 패널, 행 강조, 실제로 움직이는 필터)를 맡는다. 1단계 계산은 구현하지 않은 쪽이 독립적으로 다시 계산해 검수한다.
+- **다음:** 지시서는 [docs/stage-2-brief.md](docs/stage-2-brief.md)에 있다. AGY가 설계서 7절 2단계(원본 표 패널, 행 강조, 실제로 움직이는 필터)를 맡는다. 1단계 계산은 구현하지 않은 쪽이 독립적으로 다시 계산해 검수한다.
+
+---
+
+## 17. 2단계 완료 · 원본 표 패널과 움직이는 필터 (AGY)
+
+### 1) 1단계 독립 검수 결과 (0번 작업)
+- `tables.py`를 쓰지 않고 Python 스크립트로 `assets/semiconductor/{equipment,yield,metrology}/input.json`에서 15개 값을 직접 다시 계산해 `plan.json`의 `sample`과 비교했다.
+  - `equipment` (`main`, `second`, `feature`, `comparison`, `extra`): 5/5 일치 (RUN 합계/480×100 = `81.25`, 비가동 `90`, 시간별 RUN 구간 분할 포함).
+  - `yield` (`main`, `second`, `feature`, `comparison`, `extra`): 5/5 일치 (전체 양품 합계/검사 합계×100 = `96.15`, BIN 합계 `77`).
+  - `metrology` (`main`, `second`, `feature`, `comparison`, `extra`): 5/5 일치 (규격 이탈 `1`, 유효 측정 `7`, 시계열·산점도 결측 1개).
+- CD 계측 12:00(`row=6, col="cd"`) 손 계산 대조 결과 `tables.set_cells` 실제 출력과 3/3 일치했다:
+  - `None` → `main=0 (결측 2개 제외)`, `second=6`, `feature/comparison[6]=None`, `extra[6].y=None`
+  - `0` → `main=1 (결측 1개 제외)`, `second=7`, `feature/comparison[6]=0`, `extra[6].y=0`
+  - `51` → `main=0 (결측 1개 제외)`, `second=7`, `feature/comparison[6]=51`, `extra[6].y=51`
+- **불일치: 0건.**
+
+### 2) 바꾼 파일과 새 API 실제 응답 예시
+- **신규:** `scripts/editor_ui/source_table.js`, `tests/test_source_table_ui.py`
+- **수정:** `scripts/editor.py`, `scripts/editor_ui/overlay.js`, `scripts/editor_ui/overlay.css`, `scripts/editor_ui/studio.js`, `scripts/editor_ui/data_editor.js`, `scripts/editor_ui/ideas.js`, `scripts/tables.py`, `scripts/parts.py`, `scripts/htmldoc.py`, `scripts/drafts.py`, `scripts/layout.py`, `scripts/check.py`, `scripts/spec.py`, `assets/parts/filter-bar/controls.html`, `assets/parts/date-range/dates.html`, `SKILL.md`, `README.md`, `references/layouts.md`
+
+```jsonc
+// table 응답에 filterable 추가
+"filterable": {
+  "category": [{"table": "sales", "table_name": "판매", "column": "market", "column_name": "시장"}],
+  "time": [{"table": "sales", "table_name": "판매", "column": "month", "column_name": "월"}]
+}
+
+// connect {"id": "flt", "table": "sales", "column": "market"}
+{"name": "필터 바", "selected": "flt", "count": 5, "version": "…", "sync": {…}}
+
+// view {"filters": [{"table": "cd", "column": "time", "in": ["06:00", "07:00"]}]}
+{"parts": {"comparison": "<section …>", "extra": "<section …>", "feature": "<section …>", "main": "<article …>", "second": "<article …>"}, "skipped": {}, "errors": {}}
+```
+
+### 3) 통과 기준 11개 결과
+1. **표 수정:** 통과 — CD 12:00 → `50.5` 시 `main=0`, 그래프·표·산점도 `50.5`, 실행 취소 후 원본 바이트 복구 (`test_source_table_edit_validation_and_undo`).
+2. **입력:** 통과 — 비움=`null`, `0`=`0`, 문자(`"오십"`) 인라인 거부 및 입력 유지, 동일 값 요청 없음, `Esc` 취소.
+3. **키보드:** 통과 — `Enter`로 패널 열기, 방향키 이동, 수정 진입/취소, `Esc` 닫기 및 버튼 포커스 복귀 (`test_source_table_keyboard_only_flow`).
+4. **필터:** 통과 — 월×시장 합성 표에서 `독일` 선택 시 합계 `100`·추세 `20→30→50`·순위 일치, `필터 끄기` 시 원본 `430` 복원, 파일·실행 취소 기록 불변 (`test_live_filter_cross_table_and_all_four_traps`).
+5. **적용 안 됨:** 통과 — 수율 시안 `wafer` 필터 시 `extra`/`feature`에 `웨이퍼 필터 적용 안 됨`, 로트 수율 W01+W02 합계 비율 `97.5%` (`test_yield_skipped_filter_and_ratio_of_sums`).
+6. **함정 4가지:** 통과 — ① 공개 자료 필터 시 `user_modified`/`사용자 수정` 미부착, ② 손으로 쓴 `delta` 숨김, ③ 0행 시 `해당 자료 없음` 표시, ④ 연결 `<select>` 클릭 통과 및 제목 클릭 시 카드 선택 (`test_filter_traps_backend_unit`, `test_live_filter_cross_table_and_all_four_traps`).
+7. **가정:** 통과 — `layout-preview`에 `{"edits": [...]}` 전달, 연결 부품 미리 변경, 실제 적용 시 원본 `51.2` 유지 (`test_table_cell_hypothesis_in_mix_browser`).
+8. **선택:** 통과 — `/api/rebind` 지연 중 `second` 클릭 시 응답 후에도 `유효 측정` 선택 유지 (`test_selection_race_keeps_latest_click`).
+9. **화면:** 통과 — 390·768·1360px × 밝게/어둡게 가로 넘침 없음, 하단 패널 높이 `<= 40dvh`, 캡처 직접 확인 (`test_source_table_drawer_responsive`).
+10. **회귀:** 통과 — 전체 스위트 통과, 기존 시안 34개(부품 214개) 재렌더 바이트 동일, 표 없는 25개 파일 미변경 (`test_shipped_drafts_rerender_identically`, `test_non_table_draft_hides_table_button`).
+11. **속도:** 통과 — CD 계측 서버 처리 실측: `rebind` **0.1253s**, `view` **0.0370s** (둘 다 `< 0.3s`).
+
+### 4) 전체 테스트 마지막 줄 원문
+- A·B 완료 후 중간 점검(`$env:TEMP\dm-stage2`): `450 passed, 4 skipped in 234.70s (0:03:54)`
+- 2단계 최종 전체 실행(`$env:TEMP\dm-stage2-final`): `465 passed, 4 skipped in 239.47s (0:03:59)`
+
+### 5) 지시서와 다르게 한 점과 이유
+- 모바일(`390px`)에서 `.workbench-bar`가 숨겨지므로 `원본 표` 버튼을 `.quick-bar`에도 같은 `.wb-table-btn` 동작으로 추가했다.
+- `view`는 저장 상태를 바꾸지 않는 읽기 전용 API로, `filter-bar/controls`·`date-range/dates` 연결 정보(`control`, `control_label`, `control_options`)는 `connect` API로 분리해 실행 취소 기록과 `spec.md`·`check.static`에 남겼다.
+
+### 6) 캡처 경로
+- [docs/images/stage2-source-table-1360.png](docs/images/stage2-source-table-1360.png)
+- [docs/images/stage2-source-table-390.png](docs/images/stage2-source-table-390.png)
+- [docs/images/stage2-live-filter-1360.png](docs/images/stage2-live-filter-1360.png)
+
+---
+
+## 18. 2단계 수정 보고 (AGY, 2026-12-22)
+
+`docs/stage-2-fixes.md`의 1~9번 항목을 **재현 테스트 먼저 작성 → 수정 전 실패 확인 → 코드 수정 → 통과 확인** 순서로 처리했다. 커밋과 푸시는 하지 않고 `studio-v4` 작업 트리에 남겼다.
+
+### 1) 항목별 수정 방법과 테스트
+
+| # | 항목 | 고친 파일 · 방법 | 테스트 이름 (`tests/test_source_table_ui.py`) | 수정 전 → 후 |
+|---|---|---|---|---|
+| 1 | 필터를 두 번째로 바꾸면 선택이 풀리고 숫자가 틀림 | `scripts/editor_ui/overlay.js`: `filterOriginals` 수집·복원·적용에서 `select[data-filter-column]` 포함 부품을 제외해 `<select>` 상태를 유지. `clearFilters()`에서 `++viewSeq`를 증가시키고 `applyFilterView()`는 응답 확인(`seq === viewSeq`) 후 비-필터 부품만 원자적으로 복원·적용 | `test_filter_sequential_changes_and_race` | 실패(`market` 선택값이 `""`로 초기화됨) → 통과 |
+| 2 | 한 칸 수정 후 다음 칸 이동 시 두 번째 입력 소실 | `scripts/editor_ui/source_table.js`, `scripts/editor_ui/overlay.js`: `startEdit()`이 이전 칸을 `cancelEdit(false)`로 버리지 않고 `commitEdit()`으로 저장/차단. `source_table.js`에 `saveQueue`/`flushSaveQueue()` 추가, `overlay.js`에 `mutationTail` 큐(`options.queue`) 추가 및 `mutating = false`를 `finally`로만 이동, `applyLiveSync()`에서 `await sourceTable.reload()` 대기. `render()`가 편집 중인 `<input>`의 값·커서·초점·오류를 스냅샷 후 재마운트하고, 저장 실패 시 입력과 오류 문구를 칸에 복원 | `test_source_table_consecutive_cell_edits_all_speeds` (0/250/600/1500ms), `test_source_table_rerender_preserves_active_input`, `test_source_table_failed_save_preserves_input` | 실패(두 번째 입력 소실 및 `.st-edited` 1건/재렌더 시 입력 소실) → 통과 |
+| 3 | 숫자를 다르게 읽어 저장(`51,2` → `512`, `0x10` → `16`) | `scripts/editor_ui/data_editor.js`: `tables.parse_number` 규칙에 맞춘 공용 `parseStrictNumber()`(선행 0 코드 거부, 천 단위 `1,050.5` 형식만 허용) 추가. `data_editor.js`, `source_table.js`(`parseInputValue`), `overlay.js`(`commitSingleField`, `resolveMismatch`)가 모두 같은 함수 사용 | `test_strict_number_parsing_table_and_panel` | 실패(`51,2`가 `512`로 저장됨) → 통과 |
+| 4 | 표를 연 상태에서 키보드 흐름 단절(`Enter` 후 초점 소실, `Ctrl+Z` 미동작) | `scripts/editor_ui/source_table.js`: `Enter` 저장 시 `pendingFocusCell`을 기록하고 재렌더/큐 완료 후 해당 셀로 초점 복원. `scripts/editor_ui/overlay.js`: `sourceTable.isOpen()`일 때 입력칸 편집 중이면 기본 텍스트 되돌리기에 맡기고, 아닐 때는 `Ctrl+Z`/`Ctrl+Shift+Z`/`Ctrl+Y`로 `timeline()` 실행 | `test_source_table_keyboard_flow_and_undo_while_open` | 실패(초점 소실) → 통과 |
+| 5 | 연결 끊은 부품·미연결 데이터 부품에 `필터 적용 안 됨` 미표시 | `scripts/tables.py`의 **`view()`만 수정**: `bound_ids`에 없는 부품 중 카탈로그 `shape != "none"`인 데이터 부품에 `skipped[node.id]`로 `필터 적용 안 됨` 안내 추가(머리말·필터 바·날짜 범위 등 비데이터 부품 제외) | `test_filter_skipped_notice_for_detached_and_unbound_parts` | 실패(`rank`에 `.dm-filter-note` 없음) → 통과 |
+| 6 | 편집기를 꺼도 필터가 남음 | `scripts/editor_ui/overlay.js`: `setEnabled(false)`에서 `if (filterActive) clearFilters(true);` 및 `if (sourceTable.isOpen()) sourceTable.close();` 호출 | `test_editor_toggle_off_clears_active_filter` | 실패(`.filter-banner`가 계속 표시됨) → 통과 |
+| 7 | 잘못된 입력 후 다른 칸 클릭 시 입력·오류 소실 | `scripts/editor_ui/source_table.js`: `commitEdit()`가 검증 실패 시 `false`를 반환하고 오류 표시 및 포커스를 유지하며, `startEdit()`는 `!ok`면 새 칸으로 이동하지 않음 | `test_source_table_invalid_input_stays_on_cell_when_clicking_another` | 수정 전 `delay=30`에서는 통과했으나(비동기 blur 타이밍) `startEdit` 경로 차단으로 확정 보호 → 통과 |
+| 8 | 가정 실험 행 목록 200행 제한 | `scripts/editor_ui/ideas.js`: `행 번호 바로 이동` 숫자 입력(`aria-label="행 번호 바로 이동"`), 전체/표시 행 수 안내(`.whatif-row-hint`), `행 더 불러오기` 버튼(`.whatif-more-rows`) 추가해 201행 이후(최대 2,000행)도 직접 이동·선택 가능 | `test_whatif_table_allows_rows_beyond_200` | 수정 전 200행 초과 선택 수단 없음 → 통과 |
+| 9 | `rebind_count` 가짜 검증 정리 | `tests/test_source_table_ui.py`: `test_source_table_edit_validation_and_undo`에서 실제 `/api/rebind` 요청 URL을 수집해 동일 값(`"51.2"`) 제출 시 0건, 이후 수정(`"50.5"`) 시 1건임을 실제로 검증 | `test_source_table_edit_validation_and_undo` | 통과 |
+
+### 2) 변경 제한 및 무결성 확인
+- `tables.py`의 계산 규칙과 `apply()` 범위 검사는 건드리지 않고, 5번을 위해 `view()`만 수정했다.
+- 기존 시안 34개(부품 214개) 재렌더 바이트 동일 확인(`test_shipped_drafts_rerender_identically` 통과).
+- `.claude/skills/dashboard-maker/` 아래 `__pycache__` 0개, `.omc` 0개 확인.
+- `studio-v4` 브랜치에 커밋/푸시하지 않음.
+
+### 3) 테스트 결과
+- **수정 전 TDD Red (`$env:TEMP\dm-stage2-repro`):** `12 failed, 1 passed, 15 deselected in 72.71s (0:01:12)`
+- **수정 후 개별 실행 (`$env:TEMP\dm-stage2-fixes-final`):** `28 passed in 51.23s`
+- **전체 테스트 마지막 줄 원문 (`$env:TEMP\dm-stage2-fixes-final`):**
+  `478 passed, 4 skipped in 267.76s (0:04:27)`
+
+---
+
+## 19. 2단계 2차 수정 보고 · A, B, C (AGY, 2026-12-22)
+
+`docs/stage-2-fixes.md`의 **2차 수정 A, B, C만** 재현 테스트 작성 → 수정 전 실패 확인 → 최소 수정 → 전체 테스트 통과 순서로 처리했다. 다른 코드는 건드리지 않았고, `studio-v4` 브랜치에 커밋/푸시하지 않았다.
+
+### 1) 항목별 수정 방법과 테스트
+
+| 항목 | 고친 파일 · 방법 | 테스트 이름 (`tests/test_source_table_ui.py`) | 수정 전 → 후 |
+|---|---|---|---|
+| **A.** 마우스를 90ms 이상 누르면 클릭 소실 | `scripts/editor_ui/source_table.js`: `drawer`에서 `pointerdown` 시 `pointerHeld = true`로 두고 `render()`를 `renderPending = true`로 미룬 뒤, `window`의 `pointerup`/`pointercancel`/`blur`에서 `releasePointer()` → `setTimeout(0)`으로 한 번만 `render()`. `flushSaveQueue()` 끝 포커스 복원도 `!pointerHeld`로 가드. `revertBtn` 클릭 시 편집 중인 칸을 먼저 `commitEdit()` 처리 | `test_source_table_long_press_cell_edits` (`0, 30, 90, 200, 400ms`), `test_source_table_long_press_buttons_and_outside_release` (`닫기`/`되돌리기` 90·200ms, 표 밖 해제) | 실패(90·200·400ms `.st-edited` 1건, `닫기` 미동작) → 통과 |
+| **B.** 입력 중 표 닫기/편집기 끄기 시 입력 소실 | `scripts/editor_ui/source_table.js`: `close({force = false})`가 먼저 `commitEdit({restoreFocus: false})`를 호출하고, 잘못된 입력이면 `false`를 반환해 닫기를 막음(`!config.hasTable` 정리 시에만 `close({force: true})`). `scripts/editor_ui/overlay.js`: `setEnabled(false)` 시작에서 `sourceTable.close()`가 `false`이면 안내 메시지를 띄우고 편집기를 끄지 않음 | `test_source_table_close_and_toggle_off_commit_or_block_edit` | 실패(0ms `닫기` 후 `.wb-step` `1/1`) → 통과 |
+| **C.** 앞 칸 저장 실패 시 다른 칸 편집 중이면 앞 입력·오류 소실 | `scripts/editor_ui/source_table.js`: `pendingSaves`(작업 ID `saveSeq` 포함)와 `failedCells` `Map`을 도입해 `render()`와 `restoreCellDisplay()` 모두에서 실패 칸(`.st-failed`, `저장 안 됨 · <이유>`)과 저장 중 칸(`.st-saving`, `저장 중…`)을 유지. `await onRebind(...)` 성공/실패 후 `pendingSaves`에서 해당 ID만 정리하고 `restoreCellDisplay()`로 즉시 갱신. `startEdit()`로 실패 칸을 다시 열면 기존 실패 입력과 오류 문구를 복원하고, `Esc`(`cancelEdit`) 시 `failedCells`에서 제거. `scripts/editor_ui/overlay.css`: `.st-failed`, `.st-saving-note` 스타일 추가 | `test_source_table_failed_first_cell_persists_while_editing_second` | 실패(`cell_0`에 `첫 칸 저장 실패` `.st-err` 없음) → 통과 |
+
+### 2) 변경 범위 및 정리 확인
+- 이번 2차 수정에서 손댄 파일: `scripts/editor_ui/source_table.js`, `scripts/editor_ui/overlay.js`(`setEnabled`만), `scripts/editor_ui/overlay.css`(`.st-failed`, `.st-saving-note`만), `tests/test_source_table_ui.py`, `HANDOFF.md`(19절 추가).
+- `.claude/skills/dashboard-maker/` 아래 `__pycache__` 0개, `.omc` 0개 확인.
+- `studio-v4` 브랜치에 커밋/푸시하지 않음.
+
+### 3) 테스트 결과
+- **수정 전 TDD Red (`$env:TEMP\dm-stage2-repro2`):** `6 failed, 2 passed, 28 deselected in 48.88s` (0·30ms만 통과, 90·200·400ms·버튼·닫기/끄기·앞 칸 실패 모두 실패)
+- **수정 후 개별 실행 (`$env:TEMP\dm-stage2-fixes2-final`):** `36 passed in 71.50s (0:01:11)`
+- **전체 테스트 마지막 줄 원문 (`$env:TEMP\dm-stage2-fixes2-final`):**
+  `486 passed, 4 skipped in 281.68s (0:04:41)`
+
+---
+
+## 20. 2단계 검수 완료와 마무리 수정 (Claude, 2026-12-22)
+
+18·19절의 수정을 브라우저에서 다시 조작해 확인했다. A, B, C와 1차 항목은 동작했다. 검수 중 찾은 세 가지는 Claude가 직접 고쳤다. **이 수정은 구현자와 검수자가 같으므로** 다음 작업자가 한 번 확인하면 좋다.
+
+고친 파일은 `scripts/editor_ui/source_table.js`와 `tests/test_source_table_ui.py`뿐이다.
+
+| 문제 | 수정 | 테스트 |
+|---|---|---|
+| 표를 누른 채 화면의 부품 위에서 떼면 표가 갱신을 멈춘다. 실행 취소 뒤 파일은 50.1인데 표는 50.4다. `overlay.js`가 `pointerup`을 먼저 막기 때문이다. | `mouseup`에서도 누름 상태를 푼다. | `test_release_over_a_part_keeps_the_table_updating` |
+| 입력 중 `닫기`를 길게 누르면 "저장 중…" 줄 때문에 버튼이 밀려 닫히지 않는다. | 누르고 있는 동안에는 저장도 미루고, 손을 뗀 뒤 저장한다. | `test_close_button_stays_under_the_pointer` |
+| 저장이 느릴 때 같은 칸을 바로 원래 값으로 되고치면 마지막 입력이 버려진다. | 저장 중인 칸은 옛 값과 같아도 저장한다. | `test_retyping_the_old_value_during_a_slow_save_is_kept` |
+
+`test_source_table_long_press_buttons_and_outside_release`는 표가 닫힌 직후 파일을 읽었다. 이제 저장이 손을 뗀 뒤 시작되므로 단계 표시를 기다린 뒤 읽게 했다.
+
+- 전체 테스트: `492 passed, 4 skipped in 279.85s (0:04:39)`
+- 기존 시안 34개의 부품 214개는 다시 그려도 그대로다.
+- **다음:** 설계서 7절 3단계(자료 새로고침, 필터가 움직이는 HTML 내보내기).

@@ -199,6 +199,12 @@ def markdown(spec):
                 out.append("- 부품 모양 값 · " + ", ".join(changes))
         out += [f"- {label} · {message}" for label, message in p["states"].items()]
         out += ["- 마우스 및 클릭 · " + " ".join(p["interactions"])]
+        if p["values"].get("control"):
+            ctrl = p["values"]["control"]
+            src_tbl = spec.get("source_data", {}).get("tables", {}).get(ctrl.get("table"), {})
+            t_name = src_tbl.get("name", ctrl.get("table", ""))
+            c_name = next((c["name"] for c in src_tbl.get("columns", []) if c["key"] == ctrl.get("column")), ctrl.get("column", ""))
+            out.append(f"- 필터 · 표 ‘{t_name}’의 {c_name} 열")
         if p["override"]:
             out.append("- 직접 고른 부품 · " + (p["warning"] or "그대로 넣기를 선택했어요."))
         out.append("")

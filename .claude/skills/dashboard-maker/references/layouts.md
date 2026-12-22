@@ -55,3 +55,14 @@ python "$명령/tables.py" set "$폴더/시안.html" cd 7 CD 50.5
 ~~~
 
 조건은 `"where": [["state", "=", "RUN"]]`처럼 적고 `=`, `!=`, `in`, `>=`, `<=`를 쓸 수 있습니다. 직전과 비교하는 문구는 `last` 계산에 `"compare": "previous"`를 적으면 코드가 만듭니다. 이 규칙으로 만들 수 없는 값은 계산한 표를 하나 더 넣고 `grain`에 만든 방법을 적습니다. 표에 없는 조합(예: 월 합계와 시장 합계만으로 월×시장)을 추정해서 채우지 않습니다.
+
+### 필터 부품 연결 (`control`)
+
+`filter-bar/controls`(구분 열)와 `date-range/dates`(시간 순서가 확인된 시간 열)에는 `data` 대신 `control`을 적을 수 있습니다.
+
+~~~json
+{"id": "flt", "kind": "filter-bar", "variant": "controls", "size": {"columns": 3, "rows": 1},
+ "slot": "2행 1열", "data": null, "control": {"table": "sales", "column": "market"}, "reason": "시장 필터"}
+~~~
+
+편집기에서 선택지를 바꾸면 `view` API가 메모리에서만 다시 계산하며 파일과 실행 취소 기록은 바뀌지 않습니다. 다른 표에는 이름과 종류가 같은 열이 있을 때만 적용되고, 없으면 부품에 적용 안 됨 안내가 표시됩니다.

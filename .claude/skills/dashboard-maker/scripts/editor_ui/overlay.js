@@ -35,6 +35,7 @@
   let selected = null, hover = null, details = null, original = null, drag = null, resizeDrag = null, inlineEditor = null;
   let multiSelect = new Set();
   let notes = [], savedPreviews = [], previews = new Map(), toastTimer, selectionRequest = 0, mutating = false;
+  let mutationTail = Promise.resolve();
   let historyState = {undo: false, redo: false, index: 0, history: []};
   const toggle = button("", () => setEnabled(!enabled), "toggle");
   const showPanel = button("메모 보기", () => {
@@ -64,7 +65,9 @@
   toast.setAttribute("role", "status");
   toast.setAttribute("aria-live", "polite");
   const pins = el("div");
-  editor.append(toggle, showPanel, panel, box, resizeGhost, multiBoxes, dropLine, canvasBar, bulkBar, tag, pins, toast);
+  const filterBanner = el("div", undefined, "filter-banner");
+  filterBanner.hidden = true;
+  editor.append(toggle, showPanel, panel, box, resizeGhost, multiBoxes, dropLine, canvasBar, bulkBar, tag, pins, filterBanner, toast);
   toast.hidden = true;
 
   function button(label, action, cls) {
@@ -136,14 +139,28 @@
     bulkBar.hidden = true;
   }
 
+  let filterActive = false;
+  let filterOriginals = new Map();
+
   async function applyLiveSync(sync, selectedId, notice) {
     if (!draft || !sync?.html) return reload(selectedId, notice);
+    if (filterActive) clearFilters(false);
     closeInlineEdit();
     const keepX = scrollX, keepY = scrollY;
     // Fetch fresh inspector details BEFORE mutating the DOM so canvas & panel update in one atomic tick.
+    // Re-check selectionRequest if the user clicks another part while awaiting so we never revert selection (Step E).
+    let desiredId = selectedId;
+    let reqBeforeFetch = selectionRequest;
     let preloaded = null;
-    if (selectedId) {
-      try { preloaded = await api("part", {id: selectedId}); } catch { preloaded = null; }
+    while (desiredId) {
+      try { preloaded = await api("part", {id: desiredId}); } catch { preloaded = null; }
+      if (selectionRequest !== reqBeforeFetch) {
+        reqBeforeFetch = selectionRequest;
+        desiredId = selected?.dataset.partId || null;
+        preloaded = null;
+        continue;
+      }
+      break;
     }
     const parsed = new DOMParser().parseFromString(sync.html, "text/html");
     // Swap draft styles in <head>, preserving editor-injected styles.
@@ -166,6 +183,15 @@
       if (oldMeta) oldMeta.replaceWith(importedMeta);
       else document.head.append(importedMeta);
     }
+    const oldData = document.getElementById("dm-data");
+    const newData = parsed.getElementById("dm-data");
+    if (newData) {
+      const importedData = document.importNode(newData, true);
+      if (oldData) oldData.replaceWith(importedData);
+      else document.head.append(importedData);
+    } else if (oldData) {
+      oldData.remove();
+    }
     // Replace draft body content cleanly while preserving our host (which lives on documentElement).
     const nextNodes = [...parsed.body.childNodes].filter(n => n.localName !== "script" && n.localName !== "dashboard-maker-editor")
       .map(n => document.importNode(n, true));
@@ -177,12 +203,13 @@
     config.layout = sync.layout;
     config.inventory = sync.inventory;
     config.theme = sync.theme;
+    config.hasTable = Boolean(sync.hasTable);
     historyState = {undo: Boolean(sync.undo), redo: Boolean(sync.redo), index: sync.index ?? 0, history: sync.history || []};
     studio.syncToolbar(historyState);
     clearMultiSelect();
     hover = null;
-    if (selectedId) {
-      const nextNode = partById(selectedId);
+    if (desiredId) {
+      const nextNode = partById(desiredId);
       if (nextNode && preloaded) {
         ++selectionRequest;
         selected = nextNode;
@@ -192,16 +219,22 @@
         drawPanel();
         paint();
         revealSelection();
+        if (config.hasTable) tracePart(desiredId);
+        else sourceTable.highlight(null);
       } else {
         selected = null;
         details = null;
         collapsed = true;
+        sourceTable.highlight(null);
       }
     } else {
       selected = null;
       details = null;
       if (!collapsed) drawPanel();
+      sourceTable.highlight(null);
     }
+    sourceTable.syncVisibility();
+    if (config.hasTable) await sourceTable.reload();
     if (!ideas.rail.hidden) ideas.show();
     paint();
     studio.paintGrid();
@@ -214,9 +247,16 @@
   }
 
   function setEnabled(value) {
+    if (!value && sourceTable.isOpen()) {
+      if (!sourceTable.close()) {
+        message("원본 표에 잘못된 입력이 있어 편집기를 끌 수 없어요. 값을 고치거나 Esc로 취소해 주세요.");
+        return;
+      }
+    }
     enabled = value;
     studio.syncEnabled(value);
     if (!value) {
+      if (filterActive) clearFilters(true);
       ideas.hide();
       clearDrag();
       closeInlineEdit();
@@ -546,6 +586,147 @@
       paint();
       revealSelection();
       paint();
+      if (draft && config.hasTable && node) tracePart(node.dataset.partId);
+      else sourceTable.highlight(null);
+    }
+  }
+
+  let traceSeq = 0;
+  async function tracePart(partId, at) {
+    if (!draft || !config.hasTable || !partId) {
+      sourceTable.highlight(null);
+      return;
+    }
+    const seq = ++traceSeq;
+    try {
+      const body = at === undefined ? {id: partId} : {id: partId, at};
+      const result = await api("trace", body);
+      if (seq === traceSeq) sourceTable.highlight(result);
+    } catch {
+      if (seq === traceSeq) sourceTable.highlight(null);
+    }
+  }
+
+  function clearFilters(restoreDom = true) {
+    ++viewSeq;
+    if (restoreDom && filterOriginals.size) {
+      for (const [pid, html] of filterOriginals) {
+        const cur = partById(pid);
+        if (cur && !cur.querySelector("select[data-filter-column]")) {
+          const tmp = document.createElement("template");
+          tmp.innerHTML = html;
+          if (tmp.content.firstElementChild) cur.replaceWith(tmp.content.firstElementChild);
+        }
+      }
+      for (const sel of document.querySelectorAll('select[data-filter-role="category"]')) sel.value = "";
+      for (const sel of document.querySelectorAll('select[data-filter-role="start"]')) sel.selectedIndex = 0;
+      for (const sel of document.querySelectorAll('select[data-filter-role="end"]')) sel.selectedIndex = Math.max(0, sel.options.length - 1);
+    }
+    for (const note of document.querySelectorAll("[data-dm-view-note]")) note.remove();
+    filterActive = false;
+    filterOriginals.clear();
+    filterBanner.hidden = true;
+    filterBanner.replaceChildren();
+    paint();
+  }
+
+  function collectActiveFilters() {
+    const filters = [];
+    const labels = [];
+    for (const sel of document.querySelectorAll('select[data-filter-role="category"]')) {
+      const val = sel.value;
+      if (val !== "") {
+        filters.push({table: sel.dataset.filterTable, column: sel.dataset.filterColumn, in: [val]});
+        const lbl = sel.closest("label")?.firstChild?.textContent?.trim() || sel.dataset.filterColumn;
+        labels.push(lbl + " " + val);
+      }
+    }
+    const startSelects = [...document.querySelectorAll('select[data-filter-role="start"]')];
+    for (const sSel of startSelects) {
+      const part = sSel.closest("[data-part-id]");
+      const eSel = part?.querySelector(
+        'select[data-filter-role="end"][data-filter-table="' + CSS.escape(sSel.dataset.filterTable) +
+        '"][data-filter-column="' + CSS.escape(sSel.dataset.filterColumn) + '"]'
+      );
+      if (!eSel || !sSel.options.length) continue;
+      const iStart = sSel.selectedIndex;
+      const iEnd = eSel.selectedIndex;
+      if (iStart > 0 || iEnd < eSel.options.length - 1) {
+        const lo = Math.min(iStart, iEnd);
+        const hi = Math.max(iStart, iEnd);
+        const values = [...sSel.options].slice(lo, hi + 1).map(o => o.value);
+        filters.push({table: sSel.dataset.filterTable, column: sSel.dataset.filterColumn, in: values});
+        labels.push(sSel.options[lo].value + "~" + sSel.options[hi].value);
+      }
+    }
+    return {filters, labels};
+  }
+
+  let viewSeq = 0;
+  async function applyFilterView() {
+    const {filters, labels} = collectActiveFilters();
+    if (!filters.length) {
+      clearFilters(true);
+      return;
+    }
+    const seq = ++viewSeq;
+    // Capture clean original HTML once, skipping filter-control parts so selects never reset.
+    if (!filterOriginals.size) {
+      for (const node of document.querySelectorAll("[data-part-id]")) {
+        if (node.querySelector("select[data-filter-column]")) continue;
+        filterOriginals.set(node.dataset.partId, node.outerHTML);
+      }
+    }
+    filterActive = true;
+    try {
+      const res = await api("view", {filters});
+      if (seq !== viewSeq) return;
+      // Atomically restore clean non-filter parts and apply the new filtered view.
+      for (const [pid, html] of filterOriginals) {
+        const cur = partById(pid);
+        if (cur && !cur.querySelector("select[data-filter-column]")) {
+          const tmp = document.createElement("template");
+          tmp.innerHTML = html;
+          if (tmp.content.firstElementChild) cur.replaceWith(tmp.content.firstElementChild);
+        }
+      }
+      for (const note of document.querySelectorAll("[data-dm-view-note]")) note.remove();
+      for (const [pid, html] of Object.entries(res.parts || {})) {
+        const cur = partById(pid);
+        if (!cur || cur.querySelector("select[data-filter-column]")) continue;
+        const tmp = document.createElement("template");
+        tmp.innerHTML = html;
+        if (tmp.content.firstElementChild) cur.replaceWith(tmp.content.firstElementChild);
+      }
+      for (const [pid, text] of Object.entries(res.skipped || {})) {
+        const cur = partById(pid);
+        if (!cur) continue;
+        const p = document.createElement("p");
+        p.className = "dm-filter-note";
+        p.dataset.dmViewNote = "true";
+        p.textContent = text;
+        cur.append(p);
+      }
+      for (const [pid, text] of Object.entries(res.errors || {})) {
+        const cur = partById(pid);
+        if (!cur) continue;
+        const p = document.createElement("p");
+        p.className = "dm-filter-error";
+        p.dataset.dmViewNote = "true";
+        p.textContent = text;
+        cur.append(p);
+      }
+      filterBanner.replaceChildren(
+        el("span", labels.join(" · ") + "만 보는 중"),
+        button("필터 끄기", () => clearFilters(true)),
+      );
+      filterBanner.hidden = false;
+      paint();
+    } catch (error) {
+      if (seq === viewSeq) {
+        clearFilters(true);
+        message(error.message || "필터를 적용하지 못했어요.");
+      }
     }
   }
 
@@ -562,11 +743,17 @@
     parent.append(row);
   }
 
-  async function change(action, args, id = selected?.dataset.partId, noticeOverride) {
+  async function runChange(action, args, id = selected?.dataset.partId, noticeOverride) {
+    if (filterActive) {
+      message("필터를 보는 중에는 편집할 수 없어요. 필터를 먼저 꺼 주세요.");
+      return;
+    }
     if (mutating) return;
     mutating = true;
+    const reqAtStart = selectionRequest;
     try {
-      const payload = action === "layout" || action === "theme" ? args : {id, args};
+      const payload = (action === "layout" || action === "theme" || action === "rebind") ? args
+        : action === "connect" ? {id, ...args} : {id, args};
       const result = await api(action, payload);
       if (result.version === version) {
         message("이미 같은 내용이에요.");
@@ -575,13 +762,27 @@
       const notice = noticeOverride || (action === "layout"
         ? (result.swaps?.length ? "새 배치와 부품 변경을 함께 적용했어요." : "새 배치를 적용했어요.")
         : action === "theme" ? "‘" + result.name + "’ 테마를 적용했어요."
+        : action === "rebind" ? "원본 표를 고치고 부품 " + (result.changed?.length || 0) + "개를 다시 계산했어요."
         : action === "set_data" ? "‘" + result.name + "’ 데이터를 반영했어요."
+        : action === "connect" ? "필터 연결을 바꿨어요."
         : "‘" + result.name + "’ 부품을 편집했어요. 나머지 " + result.count + "개 부품은 그대로예요.");
-      if (draft && (result.sync)) {
-        mutating = false;
-        await applyLiveSync(result.sync, result.selected, {text: notice, undo: true});
-      } else reload(result.selected, {text: notice, undo: true});
+      const desiredId = (selectionRequest !== reqAtStart)
+        ? (selected?.dataset.partId || null) : result.selected;
+      if (draft && result.sync) {
+        await applyLiveSync(result.sync, desiredId, {text: notice, undo: true});
+      } else reload(desiredId, {text: notice, undo: true});
     } finally { mutating = false; }
+  }
+
+  function change(action, args, id = selected?.dataset.partId, noticeOverride, options = {}) {
+    if (options.queue) {
+      const job = mutationTail.then(() => runChange(action, args, id, noticeOverride));
+      mutationTail = job.catch(() => {});
+      return job;
+    }
+    const job = runChange(action, args, id, noticeOverride);
+    mutationTail = job.catch(() => {});
+    return job;
   }
 
   async function commitSingleField(partId, fieldName, rawVal, currentValues) {
@@ -589,9 +790,9 @@
       const trimmed = String(rawVal ?? "").trim();
       let parsed = null;
       if (trimmed !== "" && trimmed !== "값 없음" && trimmed !== "-" && trimmed !== "—") {
-        const num = Number(trimmed.replace(/,/g, ""));
-        if (!Number.isFinite(num)) throw new Error("현재 값은 숫자로 입력해 주세요.");
-        parsed = num;
+        const res = parseStrictNumber(trimmed);
+        if (!res.ok) throw new Error("현재 값은 숫자로 입력해 주세요.");
+        parsed = res.value;
       }
       return change("set_data", {values: {...currentValues, value: parsed}}, partId);
     }
@@ -611,9 +812,9 @@
     if (rawVal === "" || rawVal === "값 없음" || rawVal === "-" || rawVal === "—") {
       nextValues.value = null;
     } else {
-      const num = Number(rawVal.replace(/,/g, ""));
-      if (!Number.isFinite(num)) throw new Error("표시된 값이 숫자가 아니어서 저장값으로 맞출 수만 있어요.");
-      nextValues.value = num;
+      const res = parseStrictNumber(rawVal);
+      if (!res.ok) throw new Error("표시된 값이 숫자가 아니어서 저장값으로 맞출 수만 있어요.");
+      nextValues.value = res.value;
     }
     if (partInfo.fields?.unit !== undefined) {
       nextValues.unit = String(partInfo.fields.unit).trim();
@@ -628,8 +829,10 @@
   }
 
   async function applyBatch(op, ids, args = {}) {
+    if (filterActive) { message("필터를 보는 중에는 편집할 수 없어요. 필터를 먼저 꺼 주세요."); return; }
     if (!draft || mutating || !ids.length) return;
     mutating = true;
+    const reqAtStart = selectionRequest;
     try {
       const result = await api("batch", {op, ids, args});
       if (result.version === version) {
@@ -637,8 +840,9 @@
         return;
       }
       const label = op === "remove" ? ids.length + "개 부품을 뺐어요." : ids.length + "개 부품을 한 번에 편집했어요.";
-      if (result.sync) await applyLiveSync(result.sync, result.selected, {text: label, undo: true});
-      else reload(result.selected, {text: label, undo: true});
+      const desiredId = (selectionRequest !== reqAtStart) ? (selected?.dataset.partId || null) : result.selected;
+      if (result.sync) await applyLiveSync(result.sync, desiredId, {text: label, undo: true});
+      else reload(desiredId, {text: label, undo: true});
     } finally { mutating = false; }
   }
 
@@ -666,15 +870,20 @@
     } finally { mutating = false; }
   }
 
-  async function timeline(action) {
-    if (!draft || mutating) return;
-    mutating = true;
-    try {
-      const result = await api(action);
-      const text = action === "undo" ? "마지막 작업을 되돌렸어요." : "작업을 다시 적용했어요.";
-      if (result.sync) await applyLiveSync(result.sync, selected?.dataset.partId, {text});
-      else reload(selected?.dataset.partId, {text});
-    } finally { mutating = false; }
+  function timeline(action) {
+    if (!draft) return Promise.resolve();
+    const job = mutationTail.then(async () => {
+      if (mutating) return;
+      mutating = true;
+      try {
+        const result = await api(action);
+        const text = action === "undo" ? "마지막 작업을 되돌렸어요." : "작업을 다시 적용했어요.";
+        if (result.sync) await applyLiveSync(result.sync, selected?.dataset.partId, {text});
+        else reload(selected?.dataset.partId, {text});
+      } finally { mutating = false; }
+    });
+    mutationTail = job.catch(() => {});
+    return job;
   }
 
   function variants(block, options, apply, current) {
@@ -921,6 +1130,46 @@
     panel.append(termBox);
     const outer = node.parentElement?.closest(candidate);
     if (outer) panel.append(button("바깥 부품 고르기", () => select(outer)));
+    const isLiveFilterTarget = (info.kindID === "filter-bar" && info.variant === "controls") ||
+      (info.kindID === "date-range" && info.variant === "dates");
+    if (isLiveFilterTarget && config.hasTable) {
+      const fSec = section("필터 연결");
+      const curCtrl = info.values?.control || null;
+      const expectedType = info.kindID === "filter-bar" ? "category" : "time";
+      const fSel = el("select");
+      fSel.setAttribute("aria-label", "연결할 열");
+      const noneOpt = el("option", "연결 안 함");
+      noneOpt.value = "";
+      fSel.append(noneOpt);
+      const fillOpts = (tblData) => {
+        const list = tblData?.filterable?.[expectedType] || [];
+        fSel.replaceChildren(noneOpt);
+        for (const entry of list) {
+          const opt = el("option", entry.table_name + " · " + entry.column_name);
+          opt.value = entry.table + "::" + entry.column;
+          if (curCtrl && curCtrl.table === entry.table && curCtrl.column === entry.column) opt.selected = true;
+          fSel.append(opt);
+        }
+        if (!list.length) {
+          fSec.append(el("p", expectedType === "time"
+            ? "시간 순서가 확인된 열이 없어 연결할 수 없어요."
+            : "연결할 구분 열이 없어요.", "data-hint"));
+        }
+      };
+      fSel.addEventListener("change", () => {
+        if (!fSel.value) {
+          change("connect", {table: null, column: null}, node.dataset.partId).catch(e => message(e.message));
+          return;
+        }
+        const [tbl, col] = fSel.value.split("::");
+        change("connect", {table: tbl, column: col}, node.dataset.partId).catch(e => message(e.message));
+      });
+      labeled(fSec, "연결할 열", fSel);
+      api("table").then(fillOpts).catch(() => {});
+    } else if (["filter-bar", "date-range", "search", "tabs"].includes(info.kindID)) {
+      const fSec = section("필터");
+      fSec.append(el("p", "시안에서는 움직이지 않아요.", "data-hint"));
+    }
     const shapeSec = section("모양 바꾸기");
     shapeSec.dataset.sec = "shape";
     variants(shapeSec, info.variants,
@@ -945,6 +1194,7 @@
         button,
         onApply: payload => change("set_data", payload, node.dataset.partId),
         onNoChange: () => message("이미 같은 내용이에요."),
+        onFocusItem: info.formula ? (at => tracePart(node.dataset.partId, at === null ? undefined : at)) : undefined,
       });
     }
     const words = section("글자");
@@ -1307,8 +1557,15 @@
     if (drag?.moved) showDropLine(hover, event);
     paint();
   }, true);
+  const isFilterSelect = target => target instanceof Element && Boolean(target.closest("select[data-filter-column]"));
+  window.addEventListener("change", event => {
+    if (!enabled || !draft || !isFilterSelect(event.target)) return;
+    applyFilterView().catch(error => message(error.message));
+  }, true);
   window.addEventListener("pointerdown", event => {
     if (!enabled || ownEvent(event) || event.button !== 0) return;
+    if (draft && isFilterSelect(event.target)) return;
+    if (filterActive) { suppress(event); return; }
     const node = pick(event.target);
     if (draft && node && node === selected && !event.shiftKey) drag = {node, x: event.clientX, y: event.clientY};
     suppress(event);
@@ -1325,6 +1582,7 @@
       return;
     }
     if (!enabled || ownEvent(event) || event.button !== 0) { clearDrag(); return; }
+    if (draft && isFilterSelect(event.target)) return;
     const other = pick(event.target);
     if (drag?.moved && other && other !== drag.node && drag.node.parentElement === other.parentElement) {
       dragged = true;
@@ -1348,6 +1606,7 @@
   }, true);
   window.addEventListener("click", event => {
     if (!enabled || ownEvent(event)) return;
+    if (draft && isFilterSelect(event.target)) return;
     suppress(event);
     if (dragged) return;
     const node = pick(event.target);
@@ -1416,6 +1675,27 @@
       return;
     }
     if (ideas.dialog.open) return;
+    if (sourceTable.isOpen()) {
+      const inInput = sourceTable.hasActiveEdit() || event.composedPath().some(node => node instanceof Element &&
+        node.matches("input,textarea,select,[contenteditable]"));
+      if (inInput) return;
+      if (event.key === "Escape") {
+        suppress(event);
+        sourceTable.close();
+        return;
+      }
+      if (draft && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") {
+        suppress(event);
+        timeline(event.shiftKey ? "redo" : "undo").catch(error => message(error.message));
+        return;
+      }
+      if (draft && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") {
+        suppress(event);
+        timeline("redo").catch(error => message(error.message));
+        return;
+      }
+      return;
+    }
     if (!enabled || event.composedPath().some(node => node instanceof Element &&
       node.matches("input,textarea,select,[contenteditable]"))) return;
     const run = promise => promise.catch(error => message(error.message));
@@ -1492,6 +1772,7 @@
     insertPart: (anchor, args) => change("add", args, anchor),
     resolveMismatch,
     resolveStale,
+    toggleTable: trigger => sourceTable.toggle(trigger),
     timeline,
     getHistory: () => historyState,
     getNodes: () => [...document.querySelectorAll(candidate)].filter(node => node.getClientRects().length),
@@ -1500,6 +1781,15 @@
     openFirstMix: () => ideas.openFirst(),
     initialScheme: scheme,
     onSchemeChange: next => { scheme = next; persist(); },
+  });
+  const sourceTable = createSourceTable({
+    config, editor, el, button, api,
+    onRebind: (edits, selectedId) => change("rebind", {edits, selected: selectedId}, undefined, undefined, {queue: true}),
+    onOpenChange: () => { paint(); positionToast(); },
+    onTraceBadge: text => studio.setTableBadge(text),
+    getSelectedId: () => selected?.dataset.partId || null,
+    message,
+    isFilterActive: () => filterActive,
   });
   const ideas = createIdeas({config, editor, el, button, api, partById, safeText, paint, select, studio,
     apply: (plan, swaps, noticeExtra) => change("layout", swaps?.length ? {plan, swaps} : {plan}, undefined, noticeExtra),

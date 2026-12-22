@@ -2,7 +2,7 @@
 // visual component library, spec/clean-HTML export, viewport/scheme/grid previews.
 function createStudio({
   config, host, editor, el, button, api, select, partById, nameOf, slotOf,
-  message, applyTheme, applyAutofix, insertPart, resolveMismatch, resolveStale, timeline, getHistory, getNodes,
+  message, applyTheme, applyAutofix, insertPart, resolveMismatch, resolveStale, toggleTable, timeline, getHistory, getNodes,
   getSelectedId, openIdeas, openFirstMix, initialScheme = "auto", onSchemeChange, onViewportChange
 }) {
   const draft = config.mode === "draft";
@@ -239,6 +239,8 @@ function createStudio({
   wbRedo.append(createIcon("redo", 14));
   const wbAdd = button("부품", () => openLibrary(), "wb-btn");
   wbAdd.prepend(createIcon("plus", 13));
+  const wbTable = button("원본 표", () => toggleTable?.(wbTable), "wb-btn wb-table-btn");
+  wbTable.hidden = !config.hasTable;
   const wbMix = button("시안 믹스", () => openFirstMix?.(), "wb-btn wb-primary");
   wbMix.prepend(createIcon("mix", 13));
   const wbSpec = button("설계서", () => openSpec(), "wb-btn");
@@ -246,7 +248,7 @@ function createStudio({
   const wbFind = button("찾기", () => openPalette(), "wb-btn");
   wbFind.title = "빠른 찾기 (Ctrl+K)";
   wbFind.prepend(createIcon("search", 13));
-  wbRight.append(wbUndo, wbStep, wbRedo, wbAdd, wbSpec, wbFind, wbMix);
+  wbRight.append(wbUndo, wbStep, wbRedo, wbTable, wbAdd, wbSpec, wbFind, wbMix);
   workbench.append(wbLeft, wbCenter, wbRight);
   if (draft) editor.append(workbench);
   else workbench.hidden = true;
@@ -260,6 +262,17 @@ function createStudio({
     wbUndo.disabled = !historyState?.undo;
     wbRedo.disabled = !historyState?.redo;
     wbSpec.hidden = !config.theme;
+    wbTable.hidden = !config.hasTable;
+  }
+
+  let tableBadgeText = "원본 표";
+  function setTableBadge(text) {
+    tableBadgeText = text || "원본 표";
+    wbTable.textContent = tableBadgeText;
+    for (const btn of editor.querySelectorAll(".quick-table-btn")) {
+      btn.hidden = !config.hasTable;
+      btn.textContent = tableBadgeText;
+    }
   }
 
   function syncEnabled(value) {
@@ -830,6 +843,7 @@ function createStudio({
         {kind: "뷰포트", label: "뷰포트: 태블릿 768px", hint: "중간 폭", run: () => setViewport("768")},
         {kind: "뷰포트", label: "뷰포트: 모바일 390px", hint: "좁은 폭", run: () => setViewport("390")},
       );
+      if (config.hasTable) commands.push({kind: "명령", label: "원본 표 열기/닫기", hint: "하단 표 패널", run: () => toggleTable?.(wbTable)});
       if (config.theme) commands.push({kind: "명령", label: "설계서·내보내기", hint: "MD / HTML", run: () => openSpec()});
       if (history.undo) commands.push({kind: "명령", label: "실행 취소", hint: "Ctrl+Z", run: () => timeline?.("undo")});
       if (history.redo) commands.push({kind: "명령", label: "다시 실행", hint: "Ctrl+Y", run: () => timeline?.("redo")});
@@ -906,6 +920,10 @@ function createStudio({
     if (draft) {
       bar.append(button("부품 창고", () => openLibrary()));
       bar.append(button("품질 검사", () => openAudit()));
+      if (config.hasTable) {
+        const qTable = button(tableBadgeText, () => toggleTable?.(qTable), "quick-table-btn");
+        bar.append(qTable);
+      }
       if (config.theme) bar.append(button("설계서", () => openSpec()));
     }
     const schemeBtn = button("색상: " + SCHEME_LABELS[scheme], () => cycleScheme(), "scheme-cycle");
@@ -954,6 +972,7 @@ function createStudio({
     toggleGrid,
     paintGrid,
     syncToolbar,
+    setTableBadge,
     syncEnabled,
     refreshHealth,
     openAudit,

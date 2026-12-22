@@ -322,6 +322,11 @@ def static(source):
         except (ValueError, TypeError, AttributeError):
             add("contract", node)
             continue
+        if isinstance(values, dict) and values.get("control") is not None:
+            try:
+                tables.validate_control(tables.load(doc), attrs["data-part"], attrs["data-variant"], values["control"])
+            except ValueError as err:
+                add("contract", node, detail=str(err))
         if definition["shape"] != "none":
             fields = {name: field_text(doc, item, node)
                       for name, item in doc.own_fields(node).items() if name in {"unit", "asof"}}

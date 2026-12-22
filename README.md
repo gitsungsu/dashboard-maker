@@ -44,9 +44,9 @@
 
 [데이터 분석 패널 보기](docs/images/editor-data.png) · [시안 믹스 화면 보기](docs/images/editor-mix.png) · [추천 시안 준비 방법](.claude/skills/dashboard-maker/references/editor-ideas.md)
 
-## Dashboard Studio Pro (v4)
+## Dashboard Studio Pro (v5 · 2단계)
 
-새로고침 없는 실시간 편집(`applyLiveSync`)과 캔버스 직접 조작, 데이터·화면 일관성 검증, 질문·근거 중심 추천 시안, 가정 실험 미리보기, 기존 데이터 우선 부품 연결을 모두 갖춘 로컬 오프라인 스튜디오입니다.
+새로고침 없는 실시간 편집(`applyLiveSync`), 하단 **원본 표 패널**과 행 강조(`trace`), **움직이는 필터**(`connect`/`view`), 원본 표 칸 기반 **가정 실험**, 데이터·화면 일관성 검증, 질문·근거 중심 추천 시안, 기존 데이터 우선 부품 연결을 모두 갖춘 로컬 오프라인 스튜디오입니다.
 
 | 스튜디오 작업 막대 · 격자 가이드 · 미니 툴바 | 32종 시각 부품 창고 |
 |---|---|

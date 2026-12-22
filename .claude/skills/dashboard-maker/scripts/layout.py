@@ -251,7 +251,13 @@ def apply_plan(doc, plan, *, swaps=None, hypothesis=None):
     if hypothesis is not None:
         patches = hypothesis if isinstance(hypothesis, list) else [hypothesis]
         for patch in patches:
-            if not isinstance(patch, dict) or not isinstance(patch.get("part_id"), str):
+            if not isinstance(patch, dict):
+                raise ValueError("가정 실험 형식이 올바르지 않아요.")
+            if isinstance(patch.get("edits"), list):
+                current, changed_ids = tables.set_cells(current, patch["edits"])
+                hyp_ids.update(changed_ids)
+                continue
+            if not isinstance(patch.get("part_id"), str):
                 raise ValueError("가정 실험 형식이 올바르지 않아요.")
             pid = patch["part_id"]
             if pid not in doc.parts:

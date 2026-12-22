@@ -520,6 +520,158 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     draw();
 
     async function setupWhatIf() {
+      if (config.hasTable) {
+        let tblData;
+        try { tblData = await api("table"); } catch { whatifBox.hidden = true; return; }
+        const tblKeys = Object.keys(tblData?.tables || {});
+        if (!tblKeys.length) { whatifBox.hidden = true; return; }
+        whatifBox.hidden = false;
+        const summaryEl = el("summary", "가정 실험 · 원본 표 (저장 안 됨)");
+        const inner = el("div", undefined, "whatif-inner");
+        whatifBox.replaceChildren(summaryEl, inner);
+        const tableSel = el("select");
+        tableSel.setAttribute("aria-label", "가정 실험 표");
+        for (const k of tblKeys) {
+          const opt = el("option", tblData.tables[k].name);
+          opt.value = k;
+          tableSel.append(opt);
+        }
+        const ROW_CHUNK = 200;
+        let shownRowCount = ROW_CHUNK;
+        const rowSel = el("select");
+        rowSel.setAttribute("aria-label", "가정 실험 행");
+        const rowNumInp = el("input");
+        rowNumInp.type = "number";
+        rowNumInp.min = "1";
+        rowNumInp.step = "1";
+        rowNumInp.setAttribute("aria-label", "행 번호 바로 이동");
+        const rowHint = el("small", "", "whatif-row-hint");
+        const moreRowsBtn = button("행 더 불러오기", () => {
+          const tbl = tblData.tables[tableSel.value];
+          const prev = shownRowCount;
+          shownRowCount = Math.min(tbl.rows.length, shownRowCount + ROW_CHUNK);
+          const curSel = rowSel.value;
+          for (let idx = prev; idx < shownRowCount; idx++) {
+            if (!rowSel.querySelector('option[value="' + idx + '"]')) {
+              appendRowOption(tbl, idx);
+            }
+          }
+          rowSel.value = curSel;
+          updateRowHint(tbl);
+        }, "whatif-more-rows");
+        const colSel = el("select");
+        colSel.setAttribute("aria-label", "가정 실험 열");
+        const gapCheck = el("input");
+        gapCheck.type = "checkbox";
+        gapCheck.setAttribute("aria-label", "선택 칸 비우기 (결측 가정)");
+        const gapLabel = el("label", "값 비우기 (결측 가정)");
+        gapLabel.prepend(gapCheck);
+        const numInp = el("input");
+        numInp.type = "number";
+        numInp.step = "any";
+        numInp.setAttribute("aria-label", "가정 칸 값");
+        const resetHypBtn = button("처음으로", () => {
+          hypothesis = null;
+          whatifBanner.hidden = true;
+          syncCellInput();
+          draw(compareId);
+        }, "whatif-reset");
+
+        const appendRowOption = (tbl, idx) => {
+          const row = tbl.rows[idx];
+          const firstLabel = row[0] === null || row[0] === undefined ? "" : String(row[0]);
+          const opt = el("option", (idx + 1) + "행" + (firstLabel ? " · " + firstLabel : ""));
+          opt.value = String(idx);
+          rowSel.append(opt);
+          return opt;
+        };
+        const ensureRowOption = (tbl, targetIdx) => {
+          if (rowSel.querySelector('option[value="' + targetIdx + '"]')) return;
+          const row = tbl.rows[targetIdx];
+          const firstLabel = row[0] === null || row[0] === undefined ? "" : String(row[0]);
+          const opt = el("option", (targetIdx + 1) + "행" + (firstLabel ? " · " + firstLabel : ""));
+          opt.value = String(targetIdx);
+          const before = [...rowSel.options].find(o => Number(o.value) > targetIdx);
+          if (before) before.before(opt);
+          else rowSel.append(opt);
+        };
+        const updateRowHint = (tbl) => {
+          rowNumInp.max = String(tbl.rows.length);
+          const visible = Math.min(shownRowCount, tbl.rows.length);
+          rowHint.textContent = tbl.rows.length > visible
+            ? "전체 " + tbl.rows.length + "행 중 " + visible + "행 표시 · 행 번호 입력 또는 더 불러오기"
+            : "전체 " + tbl.rows.length + "행";
+          moreRowsBtn.hidden = tbl.rows.length <= visible;
+        };
+        const emitCellHyp = () => {
+          const tKey = tableSel.value;
+          const rIdx = Number(rowSel.value);
+          const cKey = colSel.value;
+          if (!cKey) return;
+          const val = gapCheck.checked ? null : (numInp.value.trim() === "" ? null : Number(numInp.value));
+          hypothesis = {edits: [{table: tKey, row: rIdx, col: cKey, value: val}]};
+          draw(compareId);
+        };
+        const syncCellInput = () => {
+          const tbl = tblData.tables[tableSel.value];
+          const rIdx = Number(rowSel.value);
+          rowNumInp.value = String(rIdx + 1);
+          const cIdx = tbl.columns.findIndex(c => c.key === colSel.value);
+          const curVal = cIdx >= 0 && tbl.rows[rIdx] ? tbl.rows[rIdx][cIdx] : null;
+          numInp.value = curVal === null || curVal === undefined ? "" : String(curVal);
+          gapCheck.checked = false;
+          numInp.disabled = false;
+        };
+        const populateTableSelectors = () => {
+          const tbl = tblData.tables[tableSel.value];
+          shownRowCount = ROW_CHUNK;
+          rowSel.replaceChildren();
+          const limit = Math.min(shownRowCount, tbl.rows.length);
+          for (let idx = 0; idx < limit; idx++) appendRowOption(tbl, idx);
+          updateRowHint(tbl);
+          colSel.replaceChildren();
+          tbl.columns.filter(c => c.type === "number").forEach(c => {
+            const opt = el("option", c.name + (c.unit ? " (" + c.unit + ")" : ""));
+            opt.value = c.key;
+            colSel.append(opt);
+          });
+          syncCellInput();
+        };
+        const jumpToRowNumber = () => {
+          const tbl = tblData.tables[tableSel.value];
+          const parsed = parseInt(rowNumInp.value, 10);
+          if (!Number.isFinite(parsed) || tbl.rows.length === 0) return;
+          const clamped = Math.max(1, Math.min(tbl.rows.length, parsed));
+          ensureRowOption(tbl, clamped - 1);
+          rowSel.value = String(clamped - 1);
+          rowNumInp.value = String(clamped);
+          syncCellInput();
+        };
+        tableSel.addEventListener("change", () => {
+          hypothesis = null;
+          whatifBanner.hidden = true;
+          populateTableSelectors();
+          draw(compareId);
+        });
+        rowSel.addEventListener("change", syncCellInput);
+        rowNumInp.addEventListener("change", jumpToRowNumber);
+        rowNumInp.addEventListener("keydown", e => {
+          if (e.key === "Enter") { e.preventDefault(); jumpToRowNumber(); }
+        });
+        colSel.addEventListener("change", syncCellInput);
+        gapCheck.addEventListener("change", () => {
+          numInp.disabled = gapCheck.checked;
+          emitCellHyp();
+        });
+        numInp.addEventListener("change", () => { if (!gapCheck.checked) emitCellHyp(); });
+        populateTableSelectors();
+        inner.append(
+          el("p", "표의 한 칸을 바꿔 연결된 모든 부품 변화를 미리 보세요. 실제 파일은 바뀌지 않아요."),
+          ...(tblKeys.length > 1 ? [tableSel] : []),
+          rowSel, rowNumInp, rowHint, moreRowsBtn, colSel, gapLabel, numInp, resetHypBtn,
+        );
+        return;
+      }
       const editableItems = items.filter(it => it.profile?.shape === "series" || it.profile?.shape === "single");
       if (!editableItems.length) { whatifBox.hidden = true; return; }
       whatifBox.hidden = false;
@@ -808,7 +960,9 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       const activeSwaps = active?.suggestedSwap && includeSwap
         ? [{id: active.suggestedSwap.id, kind: active.suggestedSwap.toKind, variant: active.suggestedSwap.variant}]
         : undefined;
-      const hypPayload = hypothesis ? {part_id: hypothesis.part_id, values: hypothesis.values} : undefined;
+      const hypPayload = hypothesis
+        ? (hypothesis.edits ? {edits: hypothesis.edits} : {part_id: hypothesis.part_id, values: hypothesis.values})
+        : undefined;
       try {
         stage.replaceChildren(el("p", "배치를 불러오고 있어요."));
         const schemeCSS = previewScheme === "auto" ? "" :
@@ -847,7 +1001,13 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
           latestInv = res.inventory;
           stage.replaceChildren(buildFrame(res.html, "배치 미리보기"));
         }
-        if (hypPayload && latestInv?.[hypPayload.part_id]) {
+        if (hypPayload && hypPayload.edits && latestInv) {
+          const changedParts = Object.keys(latestInv).filter(pid =>
+            JSON.stringify(latestInv[pid]?.summary) !== JSON.stringify(config.inventory?.[pid]?.summary));
+          whatifBanner.hidden = false;
+          whatifBanner.textContent = "가정 실험 중 · ‘가정’ 값은 저장되지 않아요." +
+            (changedParts.length ? " (연결 부품 " + changedParts.length + "개 변화)" : "");
+        } else if (hypPayload && latestInv?.[hypPayload.part_id]) {
           const beforeInv = config.inventory?.[hypPayload.part_id];
           const afterInv = latestInv[hypPayload.part_id];
           const impact = [];
