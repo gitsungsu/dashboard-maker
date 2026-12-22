@@ -1,6 +1,7 @@
 """Read-only dashboard inventory shared by the editor and recommendation agents."""
 import argparse
 from datetime import datetime
+from decimal import Decimal
 import hashlib
 import json
 import re
@@ -289,6 +290,10 @@ def profile(shape, values, title, catalog, source=None):
         time_check = analyze_time_labels(labels)
         if time_check["status"] == "valid":
             result["axis"] = [labels[0], labels[-1]]
+            if len(valid_pairs) > 1:
+                previous_lbl, previous = valid_pairs[-2]
+                stats.update(previous_label=previous_lbl,
+                             change=parts.whole(float(Decimal(str(last_val)) - Decimal(str(previous)))))
             if time_check.get("spacing"):
                 result["spacing"] = time_check["spacing"]
             return describe("time", f"{size}개 시점 · {limits}", size, missing,

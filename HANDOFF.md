@@ -599,3 +599,238 @@ python "$skill/scripts/inventory.py" "$skill/assets/semiconductor/metrology/1.ht
 - 전체 테스트: `549 passed, 4 skipped in 336.16s (0:05:36)`
 - 기존 시안 34개의 부품 214개는 다시 그려도 그대로다. HTML이 바뀐 것은 자전거 시안 3개의 숫자 표기와 그 기준값(hash)뿐이다.
 - v5 설계의 0~4단계가 모두 끝났다. **남은 일:** 이 절의 수정에 대한 읽기 전용 검수.
+
+---
+
+## 25. 4단계 검수 및 수정 보고 (Antigravity, 2026-12-22)
+
+24절과 커밋 `4ee5c9a`를 읽기 전용으로 검수했다. 직접 만든 표 26종과 Playwright 재현으로 독립 계산 결과와 비교해 **8가지 결함**을 찾았고, 사용자 요청에 따라 모두 수정했다. **구현과 검수를 모두 마쳤으나, 최종 확인과 커밋은 Claude가 검토 후 진행하도록 `studio-v4`에 미커밋 상태로 남겨 두었다.**
+
+| # | 파일 | 문제 | 수정 | 테스트 |
+|---|---|---|---|---|
+| 1 | `questions.py` | `extremum`이 `top`으로 잘린 `series`에서 가짜 최솟값을 보고 | `top`을 뺀 `eval_item`으로 `compute`·`explain`·`evidence.rules` 계산 | `test_audit_extremum_ignores_top_truncation` |
+| 2 | `questions.py` | `scale != 1` 합계에서 `part_meta` 단위가 없으면 원래 열 단위(`원` 등) 오표기 | `measure.scale == 1`일 때만 열 단위로 폴백 | `test_audit_scaled_sum_does_not_inherit_raw_unit` |
+| 3 | `questions.py` | 2개 시점 표에서 `(table, rows, col)` 충돌로 `change`가 `concentration`을 삼키고 `facts` 오염 | 동일 `kind` 또는 `("outside", "extremum")`, `("concentration", "extremum")`만 병합 | `test_audit_merge_keeps_change_and_concentration_separate` |
+| 4 | `ideas.js` | 명시적 부호 반전(`-25원` → `+25원`) 및 목록 밖 단위(`달러` 등) 통과 | 명시적 `+`/`-`는 부호까지 일치할 때만 통과; `NUMBER_RE`에 주요 단위·영문 단위 토큰 추가 | `test_audit_ideas_rejects_sign_flip_and_unlisted_unit` |
+| 5 | `questions.py` | `extremum`이 같은 `(table, col)`의 다른 `where`를 누락하고 `evidence.rows`에서 `measure.where` 무시 | 중복 키에 `by`·`item.where`·`measure.where` 포함, `evidence.rows`에 두 `where` 모두 적용 | `test_audit_extremum_keeps_distinct_where_and_filters_evidence_rows` |
+| 6 | `questions.py` | `concentration`이 `where`로 고정된 구분 열을 격자에 넣고, 공백 결합 문자열로 `evidence.rows` 오탐 | `where` 적용 후 값 2개 이상인 `active_cats`만 사용, 2개 구분 격자 행 매칭을 튜플 비교로 교체 | `test_audit_concentration_active_categories_and_tuple_rows` |
+| 7 | `questions.py` | `change`에서 빈 구분값(`None`)을 선두로 보고, 최신순(`reverse`) 표 미생성, 반대 방향 동점 누락 | `None` 구분 제외 및 `limit` 기재, `reverse` 시 `reversed(opts)` 사용, 반대 방향 동점 모두 나열 | `test_audit_change_blank_category_reverse_time_and_opposite_ties` |
+| 8 | `questions.py` | `_unanswerable_cross_table()` 조사 하드코딩(`날짜과 국가이`) | `josa()` 적용(`날짜와 국가가 함께 있는 표가 필요해요`) | `test_audit_unanswerable_cross_table_josa` |
+
+### 검증 결과
+- `tests/test_questions.py`: **`36 passed in 21.48s`** (24절 기준 28개 + 신규 회귀 테스트 8개)
+- 전체 pytest 스위트: **`557 passed, 4 skipped in 334.62s (0:05:34)`** (실패 0건, skip 4건은 기존과 동일)
+- `.claude/skills/dashboard-maker/` 내 `__pycache__`·`.omc`·`.pytest_cache` **0개** 확인
+
+### 변경 파일 (미커밋 · 브랜치 `studio-v4`)
+- `.claude/skills/dashboard-maker/scripts/questions.py`
+- `.claude/skills/dashboard-maker/scripts/editor_ui/ideas.js`
+- `.claude/skills/dashboard-maker/tests/test_questions.py`
+- `HANDOFF.md`
+
+### Claude에게 넘길 때 확인 포인트
+- #3 병합 규칙: `("concentration", "extremum")` 병합은 `yield/1.html`에서 `BIN 04` 중복을 막아 `W03 90%`가 3순위 안에 들도록 유지했고, `change`와 `concentration`은 분리된다.
+- #4 `NUMBER_RE`: 영문 단위 토큰(`[A-Za-z][A-Za-z0-9/]*`)을 단위 후보로 잡아 미등록 영문 단위 우회를 막았다. 일반 한글 문장 조사·단어에는 걸리지 않도록 했고 기존 549개 테스트는 모두 통과했다.
+- 커밋 여부 판단 및 `git diff` 최종 확인 후 필요 시 커밋하면 된다.
+
+---
+
+## 26. Claude에게 넘기는 4단계 독립 검수 결과와 수정 요청 (Codex)
+
+**상태는 수정 대기다.** 24절의 커밋 `4ee5c9a`와 25절의 미커밋본을 각각 검수했다. 아래 문제는 두 버전 모두에서 재현됐다. 25절의 수정과 회귀 테스트를 유지하면서 우선 편집기 진입 실패부터 고쳐 달라. 이번 검수에서는 코드와 테스트를 변경하지 않았다. 아래 경로는 `.claude/skills/dashboard-maker/` 기준이다.
+
+### P0. 집중 분석에서 편집기 전체가 열리지 않는다
+
+- **재현** — `assets/semiconductor/equipment/1.html`을 메모리에서 읽고 `tables.load(Document(source))`로 얻은 `tables.alarm`에 `{"key":"step","name":"공정","type":"category"}` 열을 추가한다. 기존 열 순서에 맞춰 행을 `[[f"ALM{i}", 600 if i == 0 else 1, f"P{i}"] for i in range(n)]`으로 바꾼다. 기존 부품은 유형별 건수 합계 그대로 둔다. `tables.apply(source, data)`가 반환한 HTML을 `questions.from_draft()`와 편집기 진입 경로에서 검사한다.
+- **실제** — 표 검사와 부품 재계산은 성공한다. 메모리에서 `editor.Handler.route()`의 GET 경로를 호출하면 n=50은 HTTP 200, n=51은 HTTP 400이다. `questions.py`의 `_concentration_candidates()`가 51×51 격자를 요청하면서 `tables.compute()`의 2,500칸 제한에 걸린다.
+- **통과 기준** — 51행에서도 편집기 진입·상태 조회·동기화가 정상이고 다른 질문이 유지돼야 한다. 실제로 관측된 조합만 계산하면 ALM0·P0가 650건 중 600건(92.31%)이다. 격자를 계산할 수 없다면 그 후보만 생략한다. 기존 격자 상한은 유지한다.
+
+### P1. 변화 계산과 추천 부품
+
+아래 표는 `questions.from_data(data, part_meta)`로 재현한다. 월은 `time` 형식의 2026-01, 2026-02를 사용한다. 장비와 공정은 `category`, 수량은 `number`다. 화살표 양쪽 값은 각각 한 행이다. 별도 설명이 없으면 수량을 `sum`으로 계산한다.
+
+| 문제와 위치 | 재현 입력 | 실제 결과와 통과 기준 |
+|---|---|---|
+| 미세 단위 순위 오류 · `_change_candidates` | A 0→1100 nL, B 0→1400 nL. `measure.scale=1e-9`, `part_meta`의 단위는 L | 실제는 A·B 각 +0.000001 L로 공동 1위, 전체 +0.000003 L다. 정답은 B 단독 1위(+0.0000014 L), 전체 +0.0000025 L다. 순위를 정하기 전에 소수점 6자리로 반올림해 발생한다. 단위를 바꿔도 선두와 동점 여부를 유지한다. |
+| 조건 밖 시점 때문에 변화 누락 · `_change_candidates` | A 10→40, B 6→9에 3월 B 999를 추가한다. 월별 시계열에 `where=[["t","in",["2026-01","2026-02"]]]`를 적용한다. t는 월 열이다. | 전체 표의 2·3월을 먼저 골라 변화 질문이 사라진다. 계산 조건 안의 1·2월을 비교하면 A +30, 전체 +33이다. |
+| 서로 다른 전체 증감이 한 질문에 섞임 · `_merge_candidates` | A 0→50, B 0→10, C 0→12. 전체 합계와 A·B만 포함하는 합계를 함께 등록한다. | 선두 A의 근거 행이 같아서 한 질문의 `facts`에 ‘전체 증감’ 72와 60이 함께 들어간다. 각 질문의 범위·값·근거가 일치해야 한다. 25절에서 종류가 다른 질문을 분리했으나 같은 종류끼리도 발생한다. |
+| 질문과 부품의 공정 불일치 · `_part_for` | 월별 시계열 두 개를 CVD, ETCH 순서로 등록하고 공정별 `where`와 서로 다른 부품 ID를 준다. CVD는 A 6→2, B 6→5이고 ETCH는 A 10→40, B 6→9다. | ETCH(A +30, 전체 +33)와 CVD(A −4, 전체 −5) 모두 `part=cvd`를 반환한다. 각 질문이 해당 공정 부품을 가리켜야 한다. |
+
+### P1. EDS 수율 정답지의 결측 처리 정책을 정해야 한다
+
+`assets/semiconductor/yield/1.html`에서 `spec.build_cases(tables.load(Document(source)))`의 빈칸 사례를 확인한다. 정상은 1,923/2,000 = 96.15%다. W01의 `tested`만 비우면 검사 500개가 분모에서 빠지고 양품 490개는 분자에 남아 `expected.main.value=128.2`가 된다.
+
+현행 `ratio`의 독립 합산 규칙과 일치하지만 수율 정답으로는 부적절하다. **정책 결정이 필요하다.** 불완전한 로트의 수율을 보류하거나, 유효한 웨이퍼 쌍만 계산하고 제외 사실을 표시하면 1,433/1,500 = 95.53%다. 임의로 100%로 자르지 말고, [4단계 지시서](docs/stage-4-brief.md)의 기존 비율 규칙 보존 조건도 확인한다. 수율 전용 처리 범위를 정한 뒤 화면과 정답지를 같이 검증한다.
+
+### P2. 추가 회귀 테스트
+
+- **최고·최저 누락** — A 1→100, B 50→50, C 60→60에서 같은 열을 장비별 `mean`, `last` 순으로 등록한다. 평균의 최고 C 60과 최저 B 50만 나온다. 최신값의 최고 A 100과 최저 B 50도 별개다. `_extremum_candidates`의 중복 판단에 계산식이 빠져 있다.
+- **동점자 표시** — A·B·C·D가 모두 +10이면 `facts`에는 네 장비가 있지만 `names()`는 ‘A, B, C 외 1개’로 줄인다. 24절의 동점자 전원 표시 조건을 확인한다.
+- **단위 검증** — `scripts/editor_ui/ideas.js`의 `verifyIdeaText()`에 실제 값 51.2 nm만 주면 잘못된 51.2nm/min과 51.2Å가 통과한다. 실제 값 48 ms만 주면 올바른 48ms가 거절된다. 단위 전체와 접두어가 겹치는 경우를 함께 검사한다.
+- **증감과 범위 혼동** — `evaluateEvidence()`에 100→30→40 nm 시계열과 다른 질문의 전체 증감 +77개를 준다. `delta`가 최근 변화 +10을 거절하고 범위 70과 다른 질문의 77을 허용한다. 같은 부품·단위·비교 기간을 기준으로 확인한다.
+
+### 검수 범위와 인수 조건
+
+정수 합산과 Python `Fraction`으로 별도 계산했다. 변화, 1차원 집중, 2차원 집중, 웨이퍼별 수율 최고·최저 각 100회는 두 버전 모두 일치했다. 동일 수율 표에 `top=2`를 적용한 추가 100회는 커밋본에서 전부 실패했고 25절 미커밋본에서 전부 통과했다. 위 경계 사례는 이 500회와 별도다. 기존 시안 33개 HTML 재생성 결과는 저장본과 일치했고 별도 샘플을 포함해 부품 214개를 확인했다. 전체 pytest는 이번에 재실행하지 않았다.
+
+Claude는 위 재현 사례부터 회귀 테스트에 추가하고 수정 전후 결과를 다음 절에 기록해 달라. 특히 25절의 `top` 복원과 변화·집중 분리, 기존 장비·수율·계측 예시가 유지되는지 함께 확인한다.
+
+---
+
+## 27. 26절 수정 보고 (Claude Opus 5.6, 2026-12-22)
+
+26절의 P0·P1·P2를 고쳤다. **EDS 수율 128.2%는 코드를 바꾸지 않았고 사용자의 결정이 필요하다.** 25절의 미커밋 수정과 테스트 8개는 그대로 두고 그 위에서 고쳤다. 커밋하지 않았다. 구현자가 직접 검증했으므로 **Codex의 읽기 전용 재검수가 남아 있다.** 경로는 `.claude/skills/dashboard-maker/` 기준이다.
+
+### 수정 전후
+
+수정 전 값은 최종 테스트를 25절 상태의 코드 사본에서 돌려 얻었다. 테스트 이름은 모두 `test_h26_`로 시작한다.
+
+| 항목 | 수정 전 | 수정 후 | 고친 방법 | 테스트 |
+|---|---|---|---|---|
+| **P0** 51행 집중 분석 | 편집기 GET 400 | GET 200. 상태 조회·동기화·수정·실행 취소 정상. ALM0 P0 650건 중 600건(92.31%), 목표·최고최저 질문 유지 | 표에 실제로 있는 조합만 `tables.measure()`로 계산한다. 2,500칸 제한은 그대로다. 격자가 제한을 넘으면 근거 계산식을 선두 칸별 단일 계산으로 적는다. | `wide_categories_do_not_block_the_editor`, `wide_grid_limit_stays_...` |
+| **P1** 미세 단위 | A·B 공동 1위 +0.000001 L, 전체 +0.000003 L | B 단독 +0.0000014 L, 전체 +0.0000025 L | 원래 단위에서 십진수로 정확히 빼고 순위를 정한 뒤 배율을 곱한다. 반올림은 없앴다. | `change_ranking_does_not_depend_on_the_unit`, `equal_decimal_moves_stay_tied` |
+| **P1** 필터 기간 | 변화 질문이 사라짐 | 1월 → 2월, A +30, 전체 +33 | 계산 조건 안의 행에서 마지막 두 시점을 고른다. 항목 조건과 `measure.where` 모두 적용한다. | `change_uses_the_periods_inside_the_condition`, `one_time_condition_does_not_change_another` |
+| **P1** 병합 범위 | 한 질문에 전체 증감 72와 60 | 두 질문으로 분리 | 행뿐 아니라 계산식과 조건까지 같을 때만 합친다. 단위만 다른 같은 합계는 하나로 묻고 값도 하나만 남긴다. | `questions_with_different_scopes_are_not_merged`, `same_sum_in_two_units_...` |
+| **P1** 부품 매칭 | ETCH 질문도 `cvd` | ETCH는 `etch`, CVD는 `cvd` | 변화·집중 질문은 계산식과 조건이 같은 부품만 가리킨다. 없으면 비워 둔다. | `each_question_points_at_the_part_with_its_own_condition` |
+| **P2** 최고·최저 | 평균만 나옴 | 평균(C 60, B 50)과 최신값(A 100, B 50) 모두 나옴 | 결과 값까지 같을 때만 중복으로 본다. | `extremum_keeps_different_calculations_and_drops_repeats` |
+| **P2** 동점 | ‘A, B, C 외 1개’ | ‘A, B, C, D’ | 동점 선두와 반대 방향 동점은 줄이지 않는다. 비교에서 뺀 항목 목록은 계속 줄인다. | `every_tied_item_is_named` |
+| **P2** 단위 | `51.2nm/min`·`51.2Å` 통과, `48ms` 거절 | 앞의 둘 거절, `48ms` 통과 | 단위를 끝까지 읽어 전체를 비교한다. `층`, `dB(A)`처럼 시안에 있는 단위도 읽고, `℃`와 `°C`는 같게 본다. | `wording_compares_the_whole_unit` (입력 52개) |
+| **P2** 증감 | +10 거절, 범위 70과 다른 질문의 77 허용 | +10만 허용 | `delta`는 그 부품의 마지막 두 관측 사이 변화다. 부호·단위·`period`까지 확인한다. 시계열이 없는 부품은 자기 변화 질문으로만 확인한다. | `delta_means_the_latest_change_of_the_same_part`, `delta_evidence_on_cards` |
+
+`delta`의 뜻이 바뀌었다. 전에 최댓값과 최솟값의 차이를 `delta`로 적은 추천 파일은 자동 질문으로 바뀐다. 그 값은 `range`로 적으면 된다. `references/editor-ideas.md`에 적어 두었다.
+
+### 검증 결과
+
+- 새 테스트 20개: 수정 전 **15 failed, 5 passed** → 수정 후 **20 passed**. 수정 전에도 통과한 5개는 비교용(n=50, 배율 1과 0.001, 현행 수율 규칙)이다.
+- `tests/test_questions.py`: **56 passed** (기존 36개 + 신규 20개)
+- 전체 pytest: 수정 전 **555 passed, 2 failed, 4 skipped** → 수정 후 **575 passed, 2 failed, 4 skipped**
+- **실패 2건은 수정 전후가 같다.** `test_cd_36_states_export_under_10s`는 10초 제한을 넘고(수정 전 10.94초), `test_source_table_edit_validation_and_undo`는 실행 취소를 180ms만 기다린다. 사본에서 제한을 60초, 대기를 1.5초로 늘리면 둘 다 통과한다. 이번 범위가 아니어서 테스트는 고치지 않았다.
+- 원본 표가 있는 반도체 시안 9개의 질문을 25절 코드와 비교했다. 장비 시안 3개에서 60분 동점 시각을 모두 적는 것만 달라졌다.
+- 배율(1, 0.001, 1e-9)과 기간 조건을 섞은 무작위 표 400개의 변화 답을 `Fraction` 계산과 비교했고 모두 일치했다.
+
+### 정책 결정이 필요한 것: 결측이 있는 수율
+
+W01의 `tested`만 비면 1,923 ÷ 1,500 = 128.2%가 된다. `ratio`가 분자와 분모의 빈칸을 따로 빼기 때문이다. 4단계 지시서가 비율 규칙을 보존하라고 하므로 바꾸지 않았다. 현재 값은 `yield_blank_follows_the_general_ratio_rule_until_a_policy_is_chosen`이 고정한다. **결정 전까지 화면과 정답지에 128.2%가 나올 수 있다.**
+
+| 선택 | W01이 비었을 때 | 장단점 |
+|---|---|---|
+| **1. 짝이 맞는 행만 계산 (권장)** | 95.53% (1,433 ÷ 1,500) · 결측 1개 제외 | 100%를 넘지 않고 남은 웨이퍼를 볼 수 있다. 빠진 웨이퍼가 유독 나쁘면 실제보다 높게 보인다. |
+| 2. 로트 수율 보류 | 값 없음 | 가장 보수적이다. 한 칸만 비어도 로트 값을 볼 수 없다. |
+| 3. 현행 유지 | 128.2% | 수율로는 틀린 값이다. |
+
+권장안은 일반 `ratio`를 그대로 두고, 계획에서 켠 계산에만 적용하는 선택 항목(예: `"blank": "pair"`)을 추가하는 것이다. EDS 수율의 `main`과 `comparison`에만 켠다. 분자와 분모의 조건이 다른 가동률 같은 계산에는 쓰지 않는다. 결정되면 `tables.measure()`, 계산식 설명, `spec-format.md`, 수율 시안 3개와 정답지를 함께 바꾼다.
+
+**결정할 것:** ① 1·2·3 중 무엇으로 할지 ② 로트 출하 판정처럼 결측이 있으면 반드시 보류해야 하는 화면이 있는지
+
+### 남은 한계
+
+- `tables.compute()`는 결과를 소수 10자리로 반올림한다. 원본 열의 값 자체가 1e-10보다 작으면 변화도 0이 된다. 집중·최고최저 질문은 배율을 곱한 뒤 반올림한 값을 쓰므로, 아주 작은 배율에서는 가짜 동점이 생길 수 있다. 이번에는 변화 계산만 고쳤다.
+- 동점이 수십 개면 카드 문구가 그만큼 길어진다. 24절의 ‘동점은 모두 적는다’를 따랐다.
+- 범위가 다른 질문을 나누면서 비슷한 변화 질문 여럿이 세 자리를 모두 차지할 수 있다. 우선순위 규칙은 바꾸지 않았다.
+
+### 변경 파일 (미커밋 · 브랜치 `studio-v4`)
+
+`scripts/questions.py`, `scripts/inventory.py`(시계열 통계에 `change`, `previous_label` 추가), `scripts/editor_ui/ideas.js`, `references/editor-ideas.md`, `tests/test_questions.py`, `HANDOFF.md`
+
+---
+
+## 28. 검수 권장 3건 수정 (Claude, 2026-12-22)
+
+사용자가 우선 처리를 권한 세 가지를 고쳤다. 27절의 미커밋 수정 위에서 작업했고 커밋하지 않았다. **구현자가 직접 검증했으며 별도 재검수는 받지 않았다.** 27절 재검수를 맡긴 Codex 세션은 메모리 부족으로 답을 내기 전에 중단됐다.
+
+| 항목 | 수정 전 | 수정 후 | 테스트 (`test_h28_`) |
+|---|---|---|---|
+| 추천 문구 숫자의 범위 | 시안 어디에든 있는 값이면 통과. `{라벨}`은 다른 카드의 값으로도 치환 | 그 카드의 계산 질문, 제안이 가리키는 부품(`first`·`next`·`evidence.id`), 그 부품의 질문에 있는 값만 통과. 원본 표의 전체 셀은 값으로 쓰지 않는다. 이름·시점·단위는 시안 전체에서 읽는다. | `wording_takes_numbers_only_from_its_own_question` |
+| 질문 병합의 집계 기준 | 근거 행이 같으면 ‘어느 장비’와 ‘어느 공정’ 질문이 합쳐짐 | 묶는 열(장비·공정·시점)까지 같아야 합친다 | `questions_by_another_grouping_stay_apart` |
+| 목표의 단위·배율 | 작은 배율에서 1.4 µL와 목표 1.0 µL가 ‘같아요’. 한 부품의 목표에 다른 부품의 단위가 붙을 수 있음. 열 단위와 다른 목표 단위도 비교 | 십진수로 정확히 뺀다. 목표와 단위는 같은 부품에서 가져온다. 배율 없는 직접 계산에서 열 단위와 다르면 비교하지 않는다. 단위·배율이 다르면 별도 질문이다. `target_gap` 근거는 상대 오차로 비교한다. | `target_*`, `same_target_number_in_another_scale_is_another_question` |
+
+### 달라지는 동작
+
+- 추천 문구가 다른 부품의 값을 말하면 거절된다. 그 값을 쓰려면 `evidence`에 `id`로 그 부품을 적거나 `next`로 가리킨다. `references/editor-ideas.md`에 적었다.
+- 기존 테스트 `test_wording_accepts_known_months_and_rejects_wrong_units`의 입력을 바꿨다. 월별 추세의 값(1월 120원)을 시장 순위 카드에서 말하고 있었다.
+
+### 검증
+
+- 새 테스트 7개: 수정 전 **7 failed** → 수정 후 **7 passed**
+- `tests/test_questions.py`: **63 passed**
+- 전체 pytest: **582 passed, 2 failed, 4 skipped**. 실패 2건은 27절에 적은 속도 관련 실패와 같다.
+- 원본 표가 있는 반도체 시안 9개의 질문은 27절 코드와 같다.
+
+### 남은 한계
+
+- 배율이 있는 계산은 결과의 단위를 표에서 알 수 없어, 부품에 적힌 단위를 믿는다. 환산이 맞는지는 확인하지 못한다.
+- EDS 수율의 결측 정책(27절)은 여전히 결정이 필요하다.
+
+---
+
+## 29. Codex 재검수 6건 수정 (Claude Opus 5.6, 2026-12-22)
+
+Codex가 27·28절을 읽기 전용으로 재검수했다(세션 `01a29d96-5129-7d03-9561-fb84acbc9bde`). 26절의 수정은 통과했고, 숫자 검증 문제 등 6건으로 **승인을 보류했다.** 6건 모두 테스트로 재현한 뒤 고쳤다. 커밋하지 않았다. **이 절의 수정은 아직 재검수받지 않았다.**
+
+| 심각도 | 수정 전 | 수정 후 | 고친 방법 |
+|---|---|---|---|
+| P1 | 불량 77개인데 `불량 0개`, `불량 1개` 통과 | 거절. `결측 1개`, `8개 시점`은 통과 | 결측·관측·이탈 개수는 숫자 바로 앞뒤에 그 말이 있을 때만 인정한다. 단일 값 부품의 관측 수 1은 쓰지 않는다. |
+| P1 | 산점도의 실제 값 `21.1°C에서 50.1nm` 거절 (28절에서 생긴 문제) | 통과. `21.1nm`는 거절 | 가리킨 부품의 좌표, 시간 구간, 구성 값도 각자의 단위로 읽는다. |
+| P2 | `변동 폭 70nm` 거절 | 통과. `두께 70nm`는 거절 | 변동 폭, 변화량, 목표 차이를 그 뜻으로 적었을 때만 인정한다. |
+| P2 | 단위가 `천개`일 때 `1.4천개` 거절 | `1.4천개`와 `1,400개` 통과, `1.4개` 거절 | 저장된 단위의 천·만·억·조도 배율로 읽는다. |
+| P2 | `°C`와 `℃`를 다르게 봐 목표 질문 누락 (28절에서 생긴 문제) | ‘50.5°C는 목표 50°C보다 0.5°C 높아요’ | 표기만 다른 단위는 같게 본다. 답은 표의 단위로 적는다. |
+| P2 | 배율 1e-12에서 답은 맞지만 근거를 다시 계산하면 0 | 답과 일치 | 배율을 곱한 뒤 반올림해 값이 사라지는 경우에만, 근거에 배율 없는 계산식과 `scale_after`를 적는다. |
+
+27절에서 최근 변화량을 숫자 목록에 넣은 탓에 `두께 10nm`처럼 변화량을 현재 값으로 쓴 문구도 통과했다. 이것도 함께 막았다.
+
+### 검증
+
+- 새 테스트 8개(`test_h29_`): 수정 전 **5 failed, 3 passed** → 수정 후 **8 passed**. 먼저 통과한 3개는 배율이 큰 비교용이다. 실제 수율·계측 시안을 브라우저로 연 확인과 문구 29개의 확인이 들어 있다.
+- `tests/test_questions.py`: **71 passed**
+- 나머지 테스트는 둘로 나눠 동시에 실행했다: **516 passed, 5 failed, 4 skipped**. 한 번에 이어서 실행한 전체 결과는 아니다.
+- 원본 표가 있는 반도체 시안 9개의 질문은 28절 코드와 같다. 무작위 표 400개의 변화 답도 `Fraction` 계산과 일치했다.
+
+**실패 5건은 모두 실행 속도 문제다.** 코드를 C: 드라이브에 복사해 제한을 그대로 두고 돌리면 모두 통과한다(다운로드 테스트의 형식 3가지를 포함해 7 passed).
+
+| 테스트 (작업 폴더 G:) | 원인 |
+|---|---|
+| `test_cd_36_states_export_under_10s`, `test_source_table_edit_validation_and_undo` | 27절부터 있던 실패 |
+| `test_rebind_and_view_under_300ms` | 이번에 새로 실패했고 단독으로도 실패한다(0.34~0.43초). 같은 C: 드라이브에서 재면 28절 코드 52~85ms, 현재 코드 65~70ms로 차이가 없다. Google Drive 폴더의 파일 읽기가 느리다. |
+| `test_strict_number_parsing_table_and_panel`, `test_download_buttons_really_save_a_file` | 둘로 나눠 동시에 돌릴 때만 실패했다. 단독으로는 통과한다. |
+
+### 남은 한계
+
+- 문구가 무엇을 말하는지는 숫자 바로 앞뒤의 낱말로만 판단한다. 목록에 없는 표현은 맞는 숫자여도 거절되고 자동 질문으로 바뀐다.
+- `10nm 줄었어요`처럼 부호 없이 방향을 반대로 쓴 문구는 걸러내지 못한다.
+- 산점도는 가로와 세로 값이 각각 있는지만 보고, 같은 점의 짝인지는 확인하지 않는다.
+- 배율이 아주 작으면 질문의 답은 맞아도 그래프의 값은 `tables.compute()`의 소수 10자리 반올림 때문에 0으로 보일 수 있다.
+- **정책 결정 대기:** 결측 수율 128.2%. Codex도 27절의 권장안(일반 `ratio`는 유지, EDS에만 짝이 맞는 행 계산)에 동의했다. 분석 화면은 `95.53% · 유효 웨이퍼 3/4 · W01 제외`로 표시하고 출하 판정 화면은 보류하자는 의견이다.
+
+---
+
+## 30. 29절 재검수 7건 수정 보고 (Antigravity, 2026-12-22)
+
+Codex가 수정 중 한도 소진으로 멈춰, 29절 재검수에서 발견된 **P1 4건·P2 3건(총 7건)**을 모두 마무리 수정하고 C: 임시 사본에서 전체 pytest를 검증했다. **커밋·푸시는 하지 않았고, EDS 결측 수율 `128.2%`는 정책 대기 상태 그대로 유지했다.** 경로는 `.claude/skills/dashboard-maker/` 기준이다.
+
+| 심각도 | 파일 | 문제 | 수정 | 테스트 (`test_h30_`) |
+|---|---|---|---|---|
+| **P1-1** | `scripts/editor_ui/ideas.js` | `q.facts`의 변화량·목표 차이에 `about`이 빠져 현재값 오탐 통과 | `q.kind === "change"`의 `전체 증감`·선두 변화량에 `ABOUT.change`, `q.kind === "target"`의 `차이`에 `ABOUT.target` 부여 | `question_facts_change_and_target_gap_require_context` |
+| **P1-2** | `scripts/questions.py` | `checkable()`이 레벨 오차만 봐 비영(non-zero) 기준값 소수 배율에서 근거 재계산이 0 | `checkable_total()`·`checkable_pair()`로 레벨과 실제 변화량(`after - before`, `overall`) 보존 여부를 검사해 손실 시 두 시점 규칙에 함께 `scale_after` 부여 | `checkable_preserves_small_delta_on_large_baseline` |
+| **P1-3** | `scripts/editor_ui/ideas.js` | `saidAbout()`이 1음절(`폭`, `늘`, `줄`)을 부분 일치시켜 `선폭`/`오늘`/`한 줄` 오탐 | `(?<![가-힣])폭`, `(?<![가-힣])(?:늘었\|늘어\|늘며\|늘고\|줄었\|줄어\|줄며\|줄고)`로 경계 제한 | `word_boundaries_and_natural_korean_wording` |
+| **P1-4** | `scripts/editor_ui/ideas.js` | `events`의 `end`가 `null`일 때 유령 음수(`-100분`)가 풀에 추가됨 | `typeof ev?.start === "number" && typeof ev?.end === "number"`일 때만 구간 길이 추가 | `null_event_end_does_not_add_negative_duration` |
+| **P2-5** | `scripts/editor_ui/ideas.js` | `ABOUT`·`FILLER` 누락으로 자연스러운 한국어 표현 다수 거절 | `missing`(`빈 값`/`빠진`/`빠졌`/`빠져`), `outside`(`규격 외`/`범위 외`), `change`(`커졌`/`작아졌`), `range`(`흔들`/`오르내`/`최고와 최저 사이`), `target`(`미달`/`못 미치`/`못 미쳐`/`모자라`), `FILLER`(`있는`/`에`/`에서`/`으로`/`로`/`약`/`정도`/`만큼`) 보강(`없는` 제외) | `word_boundaries_and_natural_korean_wording` |
+| **P2-6** | `scripts/editor_ui/ideas.js` | 단독 `조`(근무조)를 `1e12`로 오해석, `백만원` 환산 미지원 | `splitScaleUnit()`으로 뒤에 실제 단위가 붙을 때만 배율 분리, `백만`/`십만`/`천억` 등 복합 배율 지원, 단독 `조`는 `"3조"`만 허용하고 `"3,000,000,000,000개"` 거절 | `scale_unit_handles_jo_shift_and_million_won` |
+| **P2-7** | `scripts/questions.py`, `scripts/editor_ui/ideas.js` | 배율 목표 `°C`/`℃` 중복 생성, `101℃은` 조사 오류, `㎕` vs `µL` 불일치 | `final_sound()`에 `NFKC` 정규화 추가(`101℃는`), `_plain_unit()`/`plainUnit()`에서 SI 접두 리터(`㎕`→`μL`, `㎖`→`mL`) 통일, `_target_question()` `scope`에 `_plain_unit(unit)` 사용 | `target_unit_spelling_merges_and_fixes_particle` |
+
+### 검증 결과 (C: 임시 사본 · `PYTHONDONTWRITEBYTECODE=1 -p no:cacheprovider`)
+- `tests/test_questions.py`: **77 passed** (29절 71개 + 신규 `test_h30_` 6개)
+- 전체 pytest 스위트: **`597 passed, 1 failed, 4 skipped in 363.81s (0:06:03)`**
+  - 실패 1건은 `test_download_buttons_really_save_a_file[깨끗한 HTML]` 10초 다운로드 이벤트 타임아웃으로, C: 사본 단독 재실행(`-k test_download_buttons_really_save_a_file`)에서 **`3 passed`** 확인(기존 29절에 기록된 일시적 속도 이슈).
+  - skip 4건은 기존과 동일(`test_browser.py:170`, `test_dictionary.py:30`, `test_react_source.py:91` ×2).
+- 기존 26절 P0(51행 편집기 진입), 25절 8건, 27~29절 회귀 테스트 전부 통과.
+
+### 변경 파일 (미커밋 · 브랜치 `studio-v4`)
+- `.claude/skills/dashboard-maker/scripts/questions.py`
+- `.claude/skills/dashboard-maker/scripts/editor_ui/ideas.js`
+- `.claude/skills/dashboard-maker/tests/test_questions.py`
+- `HANDOFF.md`
+- (기존 미커밋 유지: `scripts/inventory.py`, `references/editor-ideas.md`)
+
+### 남은 것
+- **정책 결정 대기:** EDS 결측 수율 `128.2%` (27·29절 권장안 동일).
+- 30절 수정분 최종 확인 후 커밋 여부 결정.

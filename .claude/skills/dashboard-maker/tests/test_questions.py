@@ -498,7 +498,7 @@ def _cards(tmp_path, texts, width=1360):
 
 
 def test_wording_accepts_known_months_and_rejects_wrong_units(tmp_path):
-    ok = _cards(tmp_path, [{"why": "2026년 3월은 170원입니다."}, {"why": "1월은 120원입니다."}, {"why": "상위 3개 시장을 봅니다."}])
+    ok = _cards(tmp_path, [{"why": "2026년 3월은 170원, 1월은 120원입니다."}, {"why": "2월 흐름을 봅니다."}, {"why": "상위 3개 시장을 봅니다."}])
     assert all("확인할 수 없어" not in text for text, _ in ok)
     bad = _cards(tmp_path, [{"why": "12월은 120원입니다."}, {"why": "영국이 330%입니다."}, {"why": "매출이 2배입니다."}])
     for (text, _), token in zip(bad, ("12월을", "330%를", "2배를")):
@@ -509,3 +509,783 @@ def test_computed_answer_names_its_own_question_and_stays_visible_on_phones(tmp_
     asked = _cards(tmp_path, [{"question": "매출이 가장 컸던 달은?"}, {}, {}])
     assert "매출이 가장 컸던 달은?" in asked[0][0] and "표에서 계산 · 2026-02 → 2026-03" in asked[0][0]
     assert _cards(tmp_path, [{}, {}, {}], width=390)[0][1] is True
+
+
+# ---------- Audit of 4ee5c9a follow-ups ----------
+
+def test_audit_extremum_ignores_top_truncation():
+    columns = [{"key": "c", "name": "매장", "type": "category"}, {"key": "v", "name": "점수", "type": "number", "unit": "점"}]
+    item = {"r": {"table": "t", "shape": "series", "by": "c", "top": 2, "measure": {"op": "mean", "col": "v"}}}
+    q = _ask([["A", 95], ["B", 90], ["C", 50], ["D", 10]], columns, item)["extremum"]
+    assert "D가 10점으로 가장 낮아요" in q["answer"]
+    assert "B가 90점으로 가장 낮아요" not in q["answer"]
+
+
+def test_audit_scaled_sum_does_not_inherit_raw_unit():
+    item = {"s": {"table": "t", "shape": "single", "measure": {"op": "sum", "col": "amount", "scale": 0.001}}}
+    rows = [["2026-02", "한국", 100000], ["2026-02", "독일", 50000], ["2026-02", "미국", 50000],
+            ["2026-03", "한국", 120000], ["2026-03", "독일", 90000], ["2026-03", "미국", 50000]]
+    q = _ask(rows, items=item)["change"]
+    assert "+40원" not in q["answer"] and "+40" in q["answer"] and "+60" in q["answer"]
+
+
+def test_audit_merge_keeps_change_and_concentration_separate():
+    import questions
+    data = {
+        "version": 1, "edits": [],
+        "tables": {"t": {"name": "판매", "grain": "g", "asof": "a", "columns": SALES,
+            "rows": [["2026-02", "한국", 100], ["2026-02", "독일", 20], ["2026-02", "미국", 20],
+                     ["2026-03", "한국", 150], ["2026-03", "독일", 20], ["2026-03", "미국", 20]]}},
+        "items": {"s": {"table": "t", "shape": "single", "measure": {"op": "sum", "col": "amount"}}},
+    }
+    qs = questions.from_data(data)["questions"]
+    assert [q["kind"] for q in qs] == ["change", "concentration"]
+    assert not any(f["label"] == "비중" for f in qs[0]["facts"])
+    assert len([f for f in qs[0]["facts"] if f["label"] == "한국"]) == 1
+
+
+def test_audit_ideas_rejects_sign_flip_and_unlisted_unit(tmp_path):
+    import json
+    import editor
+    from playwright.sync_api import sync_playwright
+    from test_source_table_ui import make_cross_html
+
+    draft = tmp_path / "시안.html"
+    draft.write_text(make_cross_html(), encoding="utf-8")
+    ed = editor.Editor(draft)
+    st = ed.api("state", {})
+    col_key = ed.api("table", {})["tables"]["sales"]["columns"][2]["key"]
+    ed.api("rebind", {"version": st["version"], "edits": [{"table": "sales", "row": 5, "col": col_key, "value": 5}]})
+
+    ideas = [
+        {"type": "time", "first": "trend", "width": 4, "name": "부호반전", "why": "독일이 +25원 늘었어요."},
+        {"type": "categories", "first": "rank", "width": 4, "name": "미등록단위", "why": "매출이 120달러입니다."},
+        {"type": "single", "first": "total", "width": 2, "name": "전체부호반전", "why": "전체가 +15원 늘었어요."},
+    ]
+    (tmp_path / "시안.ideas.json").write_text(json.dumps(ideas, ensure_ascii=False), encoding="utf-8")
+    server, url = _start_editor_server(draft)
+    try:
+        with sync_playwright() as p:
+            page = p.chromium.launch().new_page(viewport={"width": 1360, "height": 900})
+            page.goto(url, wait_until="networkidle")
+            cards = page.locator(".idea-card")
+            cards.first.wait_for(state="visible", timeout=5000)
+            texts = [c.inner_text() for c in cards.all()]
+            assert "추천 문구의 +25원을 확인할 수 없어 뺐어요" in texts[0]
+            assert "추천 문구의 120달러를 확인할 수 없어 뺐어요" in texts[1]
+            assert "추천 문구의 +15원을 확인할 수 없어 뺐어요" in texts[2]
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_audit_extremum_keeps_distinct_where_and_filters_evidence_rows():
+    import questions
+    cols = [{"key": "k", "name": "구분", "type": "category"}, {"key": "c", "name": "시장", "type": "category"},
+            {"key": "v", "name": "금액", "type": "number", "unit": "원"}]
+    data = {
+        "version": 1, "edits": [],
+        "tables": {"t": {"name": "손익", "grain": "g", "asof": "a", "columns": cols,
+            "rows": [["매출", "A", 10], ["매출", "B", 100], ["비용", "A", 500], ["비용", "B", 10]]}},
+        "items": {
+            "rev": {"table": "t", "shape": "series", "by": "c", "where": [["k", "=", "매출"]], "measure": {"op": "mean", "col": "v"}},
+            "cost": {"table": "t", "shape": "series", "by": "c", "where": [["k", "=", "비용"]], "measure": {"op": "mean", "col": "v"}},
+        },
+    }
+    ext_qs = [q for q in questions.from_data(data)["questions"] if q["kind"] == "extremum"]
+    assert len(ext_qs) == 2
+
+    cols2 = [{"key": "d", "name": "날짜", "type": "time"}, {"key": "s", "name": "상태", "type": "category"},
+             {"key": "v", "name": "시간", "type": "number", "unit": "분"}]
+    data2 = {
+        "version": 1, "edits": [],
+        "tables": {"t": {"name": "상태", "grain": "g", "asof": "a", "columns": cols2,
+            "rows": [["2026-01", "RUN", 60], ["2026-01", "PM", 10],
+                     ["2026-02", "RUN", 20], ["2026-02", "PM", 50],
+                     ["2026-03", "RUN", 55], ["2026-03", "PM", 5]]}},
+        "items": {"run": {"table": "t", "shape": "series", "by": "d", "measure": {"op": "sum", "col": "v", "where": [["s", "=", "RUN"]]}}},
+    }
+    q2 = questions.from_data(data2)["questions"][0]
+    assert q2["evidence"]["rows"] == [2]
+
+
+def test_audit_concentration_active_categories_and_tuple_rows():
+    import questions
+    cols = [{"key": "k", "name": "구분", "type": "category"}, {"key": "c", "name": "시장", "type": "category"},
+            {"key": "v", "name": "금액", "type": "number", "unit": "원"}]
+    data = {
+        "version": 1, "edits": [],
+        "tables": {"t": {"name": "손익", "grain": "g", "asof": "a", "columns": cols,
+            "rows": [["매출", "한국", 100], ["매출", "미국", 40], ["매출", "독일", 20],
+                     ["비용", "한국", 500], ["비용", "미국", 300], ["비용", "독일", 200]]}},
+        "items": {"s": {"table": "t", "shape": "single", "where": [["k", "=", "매출"]], "measure": {"op": "sum", "col": "v"}}},
+    }
+    q = questions.from_data(data)["questions"][0]
+    assert q["answer"] == "한국에 160원 중 100원(62.5%)이 있어요"
+
+    cols2 = [{"key": "a", "name": "구역", "type": "category"}, {"key": "b", "name": "세부", "type": "category"},
+             {"key": "v", "name": "건수", "type": "number", "unit": "건"}]
+    data2 = {
+        "version": 1, "edits": [],
+        "tables": {"t": {"name": "구역", "grain": "g", "asof": "a", "columns": cols2,
+            "rows": [["A B", "C", 50], ["A", "B C", 10], ["D", "E", 10]]}},
+        "items": {"s": {"table": "t", "shape": "single", "measure": {"op": "sum", "col": "v"}}},
+    }
+    q2 = questions.from_data(data2)["questions"][0]
+    assert q2["evidence"]["rows"] == [0]
+
+
+def test_audit_change_blank_category_reverse_time_and_opposite_ties():
+    # Blank category excluded
+    q_blank = _ask([["2026-02", None, 10], ["2026-02", "한국", 50], ["2026-02", "미국", 50],
+                    ["2026-03", None, 100], ["2026-03", "한국", 55], ["2026-03", "미국", 52]])["change"]
+    assert "한국이 가장 많이 늘었어요(+5원" in q_blank["answer"]
+    assert "값 없음" in q_blank["limit"]
+
+    # Reverse chronological table (newest first)
+    q_rev = _ask([["2026-03", "한국", 110], ["2026-03", "독일", 70],
+                  ["2026-02", "한국", 105], ["2026-02", "독일", 50],
+                  ["2026-01", "한국", 100], ["2026-01", "독일", 40]])["change"]
+    assert q_rev["answer"] == "독일이 가장 많이 늘었어요(+20원, 전체 +25원)"
+
+    # Opposite-direction tie names both tied categories
+    q_opp = _ask([["2026-02", "한국", 100], ["2026-02", "미국", 100], ["2026-02", "독일", 100],
+                  ["2026-03", "한국", 200], ["2026-03", "미국", 70], ["2026-03", "독일", 70]])["change"]
+    assert "미국, 독일은 각 -30원이에요" in q_opp["limit"]
+
+
+def test_audit_unanswerable_cross_table_josa():
+    import questions
+    data = {
+        "version": 1, "edits": [],
+        "tables": {
+            "a": {"name": "일별", "grain": "g", "asof": "a", "columns": [{"key": "d", "name": "날짜", "type": "time"}, {"key": "v", "name": "매출", "type": "number", "unit": "원"}], "rows": [["2026-01-01", 10], ["2026-01-02", 20]]},
+            "b": {"name": "국가별", "grain": "g", "asof": "a", "columns": [{"key": "c", "name": "국가", "type": "category"}, {"key": "v", "name": "매출", "type": "number", "unit": "원"}], "rows": [["한국", 10], ["미국", 20]]},
+        },
+        "items": {
+            "i1": {"table": "a", "shape": "series", "by": "d", "measure": {"op": "sum", "col": "v"}},
+            "i2": {"table": "b", "shape": "series", "by": "c", "measure": {"op": "sum", "col": "v"}},
+        },
+    }
+    assert questions.from_data(data)["unanswerable"][0]["reason"] == "날짜와 국가가 함께 있는 표가 필요해요"
+
+
+# ---------- HANDOFF section 26 follow-ups ----------
+
+MONTHLY = [{"key": "t", "name": "월", "type": "time"}, {"key": "e", "name": "장비", "type": "category"},
+           {"key": "p", "name": "공정", "type": "category"}, {"key": "v", "name": "수량", "type": "number", "unit": "개"}]
+
+
+def _moves(moves, process="CVD", months=("2026-01", "2026-02")):
+    return [[m, e, process, pair[i]] for e, pair in moves.items() for i, m in enumerate(months)]
+
+
+def _h26(rows, items, part_meta=None, columns=MONTHLY):
+    import questions
+    data = {"version": 1, "edits": [], "items": items,
+            "tables": {"t": {"name": "생산", "grain": "g", "asof": "a", "columns": columns, "rows": rows}}}
+    return questions.from_data(data, part_meta)["questions"]
+
+
+def _sum_item(where=None, by=None, **measure):
+    return {"table": "t", "shape": "series" if by else "single", **({"by": by} if by else {}),
+            **({"where": where} if where else {}), "measure": {"op": "sum", "col": "v", **measure}}
+
+
+def _facts(q):
+    return {f["label"]: f["value"] for f in q["facts"]}
+
+
+def _wide_alarm_draft(n):
+    import tables
+    from htmldoc import Document
+    source = (ROOT / "assets" / "semiconductor" / "equipment" / "1.html").read_text(encoding="utf-8")
+    data = tables.load(Document(source))
+    alarm = data["tables"]["alarm"]
+    alarm["columns"].append({"key": "step", "name": "공정", "type": "category"})
+    alarm["rows"] = [[f"ALM{i}", 600 if i == 0 else 1, f"P{i}"] for i in range(n)]
+    return tables.apply(source, data)[0]
+
+
+@pytest.mark.parametrize("n", [50, 51])
+def test_h26_wide_categories_do_not_block_the_editor(tmp_path, n):
+    import urllib.request
+    import questions
+    draft = tmp_path / "시안.html"
+    draft.write_text(_wide_alarm_draft(n), encoding="utf-8")
+    server, url = _start_editor_server(draft)
+    try:
+        with urllib.request.urlopen(url, timeout=30) as response:
+            assert response.status == 200
+        ed = server.editor
+        state = ed.api("state", {})
+        assert ed.api("sync", {})["questions"] == state["questions"]
+        edited = ed.api("rebind", {"version": state["version"], "edits": [{"table": "alarm", "row": 1, "col": "count", "value": 2}]})
+        assert f"{600 + n:,}건 중 600건" in str(edited["sync"]["questions"])
+        assert ed.api("undo", {"version": edited["version"]})["sync"]["questions"] == state["questions"]
+    finally:
+        server.shutdown()
+        server.server_close()
+    found = {q["kind"]: q for q in state["questions"]["questions"]}
+    assert set(found) == {"target", "concentration", "extremum"}
+    q = found["concentration"]
+    total = 599 + n
+    assert q["answer"] == f"ALM0 P0에 {total}건 중 600건({round(60000 / total, 2)}%)이 있어요"
+    assert q["evidence"]["rows"] == [0]
+
+
+def test_h26_wide_grid_limit_stays_and_its_evidence_can_be_recomputed():
+    import questions
+    import tables
+    from htmldoc import Document
+    source = _wide_alarm_draft(51)
+    data = tables.load(Document(source))
+    with pytest.raises(ValueError, match="격자"):
+        tables.compute(data, {"table": "alarm", "shape": "matrix", "by": "type", "across": "step", "measure": {"op": "sum", "col": "count"}})
+    q = next(q for q in questions.from_draft(source)["questions"] if q["kind"] == "concentration")
+    assert [tables.compute(data, rule)[0] for rule in q["evidence"]["rules"][:2]] == [{"value": 600}, {"value": 650}]
+
+
+@pytest.mark.parametrize("scale, unit", [(1, "nL"), (1e-9, "L"), (1e-12, "kL")])
+def test_h26_change_ranking_does_not_depend_on_the_unit(scale, unit):
+    q = _h26(_moves({"A": (0, 1100), "B": (0, 1400)}), {"s": _sum_item(scale=scale)}, {"s": {"unit": unit}})[0]
+    assert q["answer"].startswith("B가 가장 많이 늘었어요")
+    facts = _facts(q)
+    assert "A" not in facts
+    assert facts["B"] == pytest.approx(1400 * scale, rel=1e-12, abs=0)
+    assert facts["전체 증감"] == pytest.approx(2500 * scale, rel=1e-12, abs=0)
+    assert facts["B 2026-02"] == pytest.approx(1400 * scale, rel=1e-12, abs=0)
+
+
+@pytest.mark.parametrize("scale", [1, 1e-3, 1e-9])
+def test_h26_equal_decimal_moves_stay_tied(scale):
+    q = _h26(_moves({"A": (0.1, 0.3), "B": (0.2, 0.4), "C": (0.7, 0.8)}), {"s": _sum_item(scale=scale)})[0]
+    assert q["answer"].startswith("A, B가 가장 많이 늘었어요(각 ")
+
+
+def test_h26_change_uses_the_periods_inside_the_condition():
+    rows = [*_moves({"A": (10, 40), "B": (6, 9)}), ["2026-03", "B", "CVD", 999]]
+    where = [["t", "in", ["2026-01", "2026-02"]]]
+    for item in (_sum_item(where, "t"), {**_sum_item(None, "t"), "measure": {"op": "sum", "col": "v", "where": where}}):
+        q = next(q for q in _h26(rows, {"s": item}) if q["kind"] == "change")
+        assert q["question"].startswith("2026-01 → 2026-02")
+        assert q["answer"] == "A가 가장 많이 늘었어요(+30개, 전체 +33개)"
+        assert q["evidence"]["rows"] == [0, 1]
+
+
+def test_h26_one_time_condition_does_not_change_another():
+    rows = [*_moves({"A": (10, 40), "B": (6, 9)}), ["2026-03", "A", "CVD", 41], ["2026-03", "B", "CVD", 999]]
+    qs = [q for q in _h26(rows, {"all": _sum_item(), "early": _sum_item([["t", "in", ["2026-01", "2026-02"]]])}) if q["kind"] == "change"]
+    assert {q["question"][:17]: _facts(q)["전체 증감"] for q in qs} == {"2026-02 → 2026-03": 991, "2026-01 → 2026-02": 33}
+
+
+def test_h26_questions_with_different_scopes_are_not_merged():
+    rows = _moves({"A": (0, 50), "B": (0, 10), "C": (0, 12)})
+    qs = _h26(rows, {"all": _sum_item(), "ab": _sum_item([["e", "in", ["A", "B"]]]),
+                       "ab2": {**_sum_item(None, "t"), "measure": {"op": "sum", "col": "v", "where": [["e", "in", ["A", "B"]]]}}})
+    changes = [q for q in qs if q["kind"] == "change"]
+    assert len(changes) == 2
+    for q, total in zip(changes, (72, 60)):
+        assert [f["value"] for f in q["facts"] if f["label"] == "전체 증감"] == [total]
+        assert f"전체 +{total}개" in q["answer"]
+        assert ("A/B" in q["question"]) == (total == 60)
+        assert ("A/B" in q["evidence"]["formula"]) == (total == 60)
+
+
+def test_h26_same_sum_in_two_units_is_one_question_with_one_unit():
+    rows = _moves({"A": (0, 5000), "B": (0, 1000)})
+    qs = [q for q in _h26(rows, {"a": _sum_item(), "b": _sum_item(scale=0.001)}, {"a": {"unit": "개"}, "b": {"unit": "천개"}}) if q["kind"] == "change"]
+    assert len(qs) == 1
+    assert len([f for f in qs[0]["facts"] if f["label"] == "전체 증감"]) == 1
+
+
+def test_h26_each_question_points_at_the_part_with_its_own_condition():
+    rows = [*_moves({"A": (6, 2), "B": (6, 5)}, "CVD"), *_moves({"A": (10, 40), "B": (6, 9)}, "ETCH")]
+    items = {name: _sum_item([["p", "=", name]], "t") for name in ("CVD", "ETCH")}
+    qs = [q for q in _h26(rows, items, {name: {"part": name.lower(), "unit": "개"} for name in items}) if q["kind"] == "change"]
+    assert {q["part"]: (_facts(q)["A"], _facts(q)["전체 증감"]) for q in qs} == {"etch": (30, 33), "cvd": (-4, -5)}
+    # A part with another condition must not stand in for a missing one.
+    qs = [q for q in _h26(rows, items, {"CVD": {"part": "cvd", "unit": "개"}}) if q["kind"] == "change"]
+    assert {q["part"]: _facts(q)["전체 증감"] for q in qs} == {None: 33, "cvd": -5}
+
+
+def test_h26_extremum_keeps_different_calculations_and_drops_repeats():
+    rows = _moves({"A": (1, 100), "B": (50, 50), "C": (60, 60)})
+    def item(op):
+        return {"table": "t", "shape": "series", "by": "e", "measure": {"op": op, "col": "v"}}
+    qs = [q for q in _h26(rows, {"mean": item("mean"), "last": item("last")}) if q["kind"] == "extremum"]
+    assert {(f["label"], f["value"]) for f in qs[0]["facts"]} == {("A", 100), ("B", 50)}
+    assert {(f["label"], f["value"]) for f in qs[1]["facts"]} == {("C", 60), ("B", 50)}
+    assert qs[0]["question"] != qs[1]["question"]
+    # One row per group: mean, sum and last say the same thing, so they are asked once.
+    single = [r for r in rows if r[0] == "2026-02"]
+    assert len([q for q in _h26(single, {op: item(op) for op in ("mean", "last", "sum")}) if q["kind"] == "extremum"]) == 1
+
+
+def test_h26_every_tied_item_is_named():
+    q = _h26(_moves({e: (0, 10) for e in "ABCD"}), {"s": _sum_item()})[0]
+    assert q["answer"] == "A, B, C, D가 가장 많이 늘었어요(각 +10개, 전체 +40개)"
+    q = _h26(_moves({"A": (0, 100), **{e: (10, 0) for e in "BCDE"}}), {"s": _sum_item()})[0]
+    assert "반대로 B, C, D, E는 각 -10개예요" in q["limit"]
+
+
+def test_h26_yield_blank_follows_the_general_ratio_rule_until_a_policy_is_chosen():
+    """Pins today's rule (HANDOFF 27). Change this expectation only together with the policy decision."""
+    import spec
+    import tables
+    from htmldoc import Document
+    data = tables.load(Document((ROOT / "assets" / "semiconductor" / "yield" / "1.html").read_text(encoding="utf-8")))
+    cases, _ = spec.build_cases(data)
+    assert cases[0]["expected"]["main"]["value"] == 96.15
+    blank = next(c for c in cases if c["edits"])
+    assert blank["edits"] == [{"table": "wafer", "row": 0, "col": "tested", "value": None}]
+    assert (blank["expected"]["main"]["value"], blank["expected"]["main"]["excluded"]) == (128.2, 1)
+    # The complete-pair option written in the handoff: 1,433 / 1,500.
+    whole = [r for r in data["tables"]["wafer"]["rows"][1:]]
+    assert round(100 * sum(r[2] for r in whole) / sum(r[1] for r in whole), 2) == 95.53
+
+
+def _ideas_functions(page, body, arg):
+    """Run the recommendation checks of ideas.js alone, without an editor."""
+    source = (SCRIPTS / "editor_ui" / "ideas.js").read_text(encoding="utf-8")
+    exposed = source.replace("return {show, hide,", "return {verifyIdeaText, evaluateEvidence, buildVerificationPool, setItems: v => { items = v; }, show, hide,")
+    assert exposed != source
+    return page.evaluate("""([source, body, arg]) => {
+        const el = (tag, text) => Object.assign(document.createElement(tag), text === undefined ? {} : {textContent: text});
+        const make = questions => new Function(source + "; return createIdeas;")()({
+            config: {mode: "draft", questions: {questions}}, editor: document.body, el, button: (text) => el("button", text)});
+        return new Function("make", "arg", body)(make, arg);
+    }""", [exposed, body, arg])
+
+
+def test_h26_wording_compares_the_whole_unit():
+    from playwright.sync_api import sync_playwright
+    cases = [
+        (51.2, "nm", "51.2nm", True), (51.2, "nm", "51.2 nm에서", True), (51.2, "nm", "51.2", True), (51.2, "nm", "51.2nm.", True),
+        (51.2, "nm", "51.2nm/min", False), (51.2, "nm", "51.2 nm / min", False), (51.2, "nm", "51.2nm/분", False),
+        (51.2, "nm", "51.2Å", False), (51.2, "nm", "51.2nm²", False), (51.2, "nm", "51.2‰", False), (51.2, "nm", "51.2n", False),
+        (51.2, "nm/min", "51.2nm/min", True), (51.2, "nm/min", "51.2nm", False), (51.2, "Å", "51.2Å", True), (51.2, "Å", "51.2Å", True),
+        (48, "ms", "48ms", True), (48, "ms", "48 ms로", True), (48, "ms", "48m", False), (48, "ms", "48s", False), (48, "m", "48ms", False),
+        (48, "m", "48m", True), (48, "mm", "48m", False), (48, "g", "48g", True), (48, "g", "48GHz", False),
+        (5, "µm", "5μm", True), (5, "μm", "5µm", True), (5, "MPa", "5mPa", False), (5, "°C", "5℃", True), (5, "℃", "5°C", True),
+        (3, "%", "3%", True), (3, "%", "3%p", False), (3, "%p", "3%p", True), (3, "%p", "3%", False),
+        (3, "개", "3개월", False), (3, "개월", "3개월", True), (3, "원/건", "3원/건", True), (3, "원/건", "3원", False), (3, "원", "3원/건", False),
+        (3, "층", "3층", True), (3, "W/cm²", "3W/cm²", True), (3, "W/cm²", "3W", False), (3, "dB(A)", "3dB(A)", True),
+        (30000, "원", "3만원", True), (30000, "원", "3만 달러", False), (3, "", "3건", True), (3, "", "3nm", False),
+        (1.4e-6, "L", "1.40e-6L", True), (1.4e-6, "L", "1.1e-6L", False), (1.4e-6, "L", "0.0000025L", False),
+        (-25, "원", "-25원", True), (-25, "원", "+25원", False), (-25, "원", "25원", True),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const {verifyIdeaText} = make([]);
+            return arg.map(([n, unit, why]) => verifyIdeaText({name: "", why},
+              {nums: [{n, unit}], units: new Set([unit].filter(Boolean)), labels: new Set(), factsMap: new Map()}).valid);
+        """, cases)
+        browser.close()
+    assert [c for c, ok in zip(cases, got) if ok is not c[3]] == []
+
+
+def test_h26_delta_means_the_latest_change_of_the_same_part():
+    from playwright.sync_api import sync_playwright
+    import parts
+    catalog = parts.catalog()
+    def profile(values, labels=("2026-01", "2026-02", "2026-03"), unit="nm"):
+        return inventory.profile("series", {"unit": unit, "series": [{"label": l, "value": v} for l, v in zip(labels, values)]}, "두께", catalog)
+    steps = profile((100, 30, 40))
+    assert (steps["stats"]["change"], steps["stats"]["previous_label"]) == (10, "2026-02")
+    single = inventory.profile("single", {"value": 337, "unit": "개"}, "합계", catalog)
+    question = {"kind": "change", "part": "other", "question": "2026-02 → 2026-03 수량 변화는?", "facts": [{"label": "전체 증감", "value": 77, "unit": "개"}]}
+    cases = [
+        (steps, "p", {"value": 10}, True), (steps, "p", {"value": 70}, False), (steps, "p", {"value": 77}, False),
+        (steps, "p", {"value": -10}, False), (steps, "p", {"value": -60}, False), (steps, "p", {"value": 10, "unit": "nm"}, True),
+        (steps, "p", {"value": 10, "unit": "개"}, False),
+        (steps, "p", {"value": 10, "period": "2026-02–2026-03"}, True), (steps, "p", {"value": 10, "period": "2026-02 → 2026-03"}, True),
+        (steps, "p", {"value": 10, "period": "2026-03"}, True), (steps, "p", {"value": 10, "period": "2026-01–2026-03"}, False),
+        (steps, "p", {"value": 10, "period": "2026-01–2026-02"}, False),
+        (profile((100, None, 40)), "p", {"value": -60, "period": "2026-01–2026-03"}, True),
+        (profile((51.2, 50.9)), "p", {"value": -0.3}, True), (profile((0, 1.1e-6)), "p", {"value": 1.4e-6}, False),
+        (profile((100, 30, 40), ("A", "B", "C")), "p", {"value": 10}, False), (profile((40,)), "p", {"value": 40}, False),
+        # A single number has no series: only the change question of that very part can confirm it.
+        (single, "other", {"value": 77}, True), (single, "p", {"value": 77}, False), (single, "other", {"value": 77, "period": "2026-01–2026-02"}, False),
+        (steps, "p", {"op": "range", "value": 70}, True), (steps, "p", {"op": "range", "value": 10}, False),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const {evaluateEvidence} = make([arg.question]);
+            return arg.cases.map(([profile, id, ev]) => evaluateEvidence({op: "delta", ...ev}, profile, id).valid);
+        """, {"question": question, "cases": cases})
+        browser.close()
+    assert [(c[1:], ok) for c, ok in zip(cases, got) if ok is not c[3]] == []
+
+
+def test_h26_delta_evidence_on_cards(tmp_path):
+    texts = _cards(tmp_path, [{"evidence": {"op": "delta", "value": 30, "unit": "원"}}, {}, {"evidence": {"op": "delta", "id": "trend", "value": 30}}])
+    assert "에이전트" in texts[0][0] and "에이전트" in texts[2][0]
+    texts = _cards(tmp_path, [{"evidence": {"op": "delta", "value": 50, "unit": "원"}}, {}, {"evidence": {"op": "delta", "id": "trend", "value": -30}}])
+    assert "에이전트" not in texts[0][0] and "에이전트" not in texts[2][0]
+
+
+# ---------- HANDOFF section 28: question scope, grouping, targets ----------
+
+def test_h28_wording_takes_numbers_only_from_its_own_question(tmp_path):
+    # February is 140원 and belongs to the monthly trend only; the total is 430원.
+    own = _cards(tmp_path, [{"why": "2월은 140원입니다."}, {}, {"why": "합계는 430원입니다."}])
+    assert all("확인할 수 없어" not in text for text, _ in own)
+    other = _cards(tmp_path, [{}, {}, {"why": "합계는 140원입니다."}])
+    assert "추천 문구의 140원을 확인할 수 없어 뺐어요" in other[2][0]
+    # A {label} of another card's question is not filled in either.
+    other = _cards(tmp_path, [{}, {}, {"why": "{전체 증감} 늘었어요."}])
+    assert "추천 문구의 {전체 증감}을 확인할 수 없어 뺐어요" in other[2][0]
+
+
+def test_h28_questions_by_another_grouping_stay_apart():
+    # A is the only equipment of process CVD: both questions rest on exactly the same rows.
+    rows = [["2026-01", "A", "CVD", 10], ["2026-02", "A", "CVD", 40], ["2026-01", "B", "ETCH", 6], ["2026-02", "B", "ETCH", 9]]
+    qs = [q for q in _h26(rows, {"s": _sum_item()}) if q["kind"] == "change"]
+    assert [q["question"].split("어느 ")[1] for q in qs] == ["장비에서 가장 컸나요?", "공정에서 가장 컸나요?"]
+    assert [set(_facts(q)) & {"A", "B", "CVD", "ETCH"} for q in qs] == [{"A"}, {"CVD"}]
+
+
+def _targets(meta_by_item, items):
+    import questions
+    data = {"version": 1, "edits": [], "items": items,
+            "tables": {"t": {"name": "생산", "grain": "g", "asof": "a", "columns": MONTHLY,
+                             "rows": [["2026-01", "A", "CVD", 1400]]}}}
+    return [q for q in questions.from_data(data, meta_by_item)["questions"] if q["kind"] == "target"]
+
+
+def test_h28_target_gap_survives_a_small_scale():
+    q = _targets({"s": {"part": "p", "unit": "L", "target": 1e-6}}, {"s": _sum_item(scale=1e-9)})[0]
+    assert "같아요" not in q["answer"] and "높아요" in q["answer"]
+    assert _facts(q)["차이"] == pytest.approx(4e-7, rel=1e-9, abs=0)
+
+
+def test_h28_target_with_another_unit_is_not_compared():
+    assert _targets({"s": {"part": "p", "unit": "천개", "target": 2}}, {"s": _sum_item()}) == []
+    assert _targets({"s": {"part": "p", "unit": "천개", "target": 2}}, {"s": _sum_item(scale=0.001)})[0]["answer"].startswith("1.4천개는")
+
+
+def test_h28_same_target_number_in_another_scale_is_another_question():
+    qs = _targets({"a": {"part": "a", "unit": "개", "target": 2}, "b": {"part": "b", "unit": "천개", "target": 2}},
+                  {"a": _sum_item(), "b": _sum_item(scale=0.001)})
+    assert sorted(q["part"] for q in qs) == ["a", "b"]
+    assert all([f["label"] for f in q["facts"]] == ["현재 값", "목표", "차이"] for q in qs)
+
+
+def test_h28_target_and_unit_come_from_the_same_part():
+    import questions
+    import tables
+    from htmldoc import Document
+    source = (ROOT / "assets" / "semiconductor" / "equipment" / "1.html").read_text(encoding="utf-8")
+    doc = Document(source)
+    data = tables.load(doc)
+    node = next(n for n, v, _ in tables.bound(doc, data) if v.get("item") == "main")
+    meta = questions._extract_part_meta(doc, data)["main"]
+    assert meta["targets"] == [{"part": node.id, "title": meta["title"], "unit": "%", "target": 85}]
+
+
+def test_h28_target_evidence_works_at_small_scales():
+    from playwright.sync_api import sync_playwright
+    profile = {"unit": "L", "target": 1e-6, "stats": {"value": 1.4e-6}}
+    cases = [({"value": 4e-7}, True), ({"value": 0}, False), ({"value": 9e-7}, False),
+             ({"value": 4e-7, "target": 1e-6}, True), ({"value": 4e-7, "target": 2e-6}, False), ({"value": 4e-7, "unit": "mL"}, False)]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const {evaluateEvidence} = make([]);
+            return arg.cases.map(ev => evaluateEvidence({op: "target_gap", ...ev}, arg.profile, "p").valid);
+        """, {"profile": profile, "cases": [c for c, _ in cases]})
+        browser.close()
+    assert got == [ok for _, ok in cases]
+
+
+# ---------- HANDOFF section 29: second review by Codex ----------
+
+def _notices(tmp_path, draft_name, ideas):
+    import json
+    from playwright.sync_api import sync_playwright
+    draft = tmp_path / "시안.html"
+    draft.write_text((ROOT / "assets" / "semiconductor" / draft_name / "1.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp_path / "시안.ideas.json").write_text(json.dumps([{"name": f"제안 {'가나다'[i]}", "width": 2, **idea} for i, idea in enumerate(ideas)], ensure_ascii=False), encoding="utf-8")
+    server, url = _start_editor_server(draft)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1360, "height": 900})
+            page.goto(url, wait_until="networkidle")
+            cards = page.locator(".idea-card")
+            cards.first.wait_for(state="visible", timeout=5000)
+            texts = [c.inner_text() for c in cards.all()]
+            browser.close()
+            return texts
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_h29_real_drafts_refuse_bookkeeping_counts_and_accept_scatter_points(tmp_path):
+    defects = {"type": "single", "first": "second"}
+    texts = _notices(tmp_path, "yield", [{**defects, "why": "불량 0개입니다."}, {**defects, "why": "불량 1개입니다."}, {**defects, "why": "불량 77개입니다."}])
+    assert "추천 문구의 0개를 확인할 수 없어 뺐어요" in texts[0]
+    assert "추천 문구의 1개를 확인할 수 없어 뺐어요" in texts[1]
+    assert "확인할 수 없어" not in texts[2]
+    scatter = {"type": "points", "first": "extra"}
+    texts = _notices(tmp_path, "metrology", [{**scatter, "why": "21.1°C에서 50.1nm입니다."}, {**scatter, "why": "21.1nm입니다."}, {"type": "time", "first": "feature", "why": "결측 1개가 있는 8개 시점입니다."}])
+    assert "확인할 수 없어" not in texts[0] and "확인할 수 없어" not in texts[2]
+    assert "추천 문구의 21.1nm을 확인할 수 없어 뺐어요" in texts[1]
+
+
+def test_h29_what_a_number_is_about_decides_whether_it_is_known():
+    from playwright.sync_api import sync_playwright
+    import parts
+    catalog = parts.catalog()
+    def part(shape, values, title="두께"):
+        return {"values": values, "profile": inventory.profile(shape, values, title, catalog), "title": title}
+    steps = part("series", {"unit": "nm", "series": [{"label": f"2026-0{i}", "value": v} for i, v in enumerate((100, 30, None, 40), 1)]})
+    rate = part("single", {"value": 81.25, "target": 85, "unit": "%"}, "가동률")
+    kilo = part("single", {"value": 1.4, "unit": "천개"}, "생산")
+    states = part("events", {"unit": "분", "events": [{"start": 150, "end": 180, "label": "FAULT"}]}, "상태")
+    cases = [
+        (steps, "변동 폭 70nm", True), (steps, "범위는 70nm", True), (steps, "두께 70nm", False), (steps, "변동 폭 60nm", False),
+        (steps, "10nm 늘었어요", True), (steps, "직전보다 +10nm", True), (steps, "두께 10nm", False), (steps, "두께 40nm", True),
+        (steps, "결측 1개", True), (steps, "결측은 1개", True), (steps, "1개가 비었어요", True), (steps, "불량 1개", False),
+        (steps, "결측은 없고 불량 1개", False), (steps, "관측 4개", True), (steps, "4개 시점", True), (steps, "불량 4개", False), (steps, "불량 4", False),
+        (rate, "목표보다 3.75%p 낮아요", True), (rate, "목표까지 3.75%p", True), (rate, "가동률 3.75%", False), (rate, "가동률 81.25%", True),
+        (kilo, "1.4천개", True), (kilo, "1.4천 개", True), (kilo, "1,400개", True), (kilo, "1.4개", False), (kilo, "1.4만개", False),
+        (states, "150분부터 180분까지", True), (states, "30분 멈췄어요", True), (states, "40분 멈췄어요", False),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const f = make([]);
+            return arg.map(([part, why]) => {
+              document.body.replaceChildren();
+              const node = document.createElement("div");
+              node.setAttribute("data-values", JSON.stringify(part.values));
+              document.body.append(node);
+              f.setItems([{id: "p", title: part.title, node, profile: part.profile}]);
+              return f.verifyIdeaText({name: "", why}, f.buildVerificationPool({first: "p"}, null)).valid;
+            });
+        """, [c[:2] for c in cases])
+        browser.close()
+    assert [(c[1], ok) for c, ok in zip(cases, got) if ok is not c[2]] == []
+
+
+def test_h29_range_evidence_and_unit_spelling():
+    from playwright.sync_api import sync_playwright
+    profile = {"unit": "℃", "stats": {"min": 30, "max": 100}}
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const f = make([]);
+            return arg.units.map(unit => f.evaluateEvidence({op: "range", value: 70, unit}, arg.profile, "p").valid);
+        """, {"profile": profile, "units": ["°C", "℃", "nm"]})
+        browser.close()
+    assert got == [True, True, False]
+
+
+def test_h29_target_accepts_another_spelling_of_the_same_unit():
+    import questions
+    columns = [{"key": "v", "name": "온도", "type": "number", "unit": "°C"}]
+    data = {"version": 1, "edits": [], "tables": {"t": {"name": "온도", "grain": "g", "asof": "a", "columns": columns, "rows": [[50.5]]}},
+            "items": {"s": {"table": "t", "shape": "single", "measure": {"op": "mean", "col": "v"}}}}
+    q = questions.from_data(data, {"s": {"part": "p", "unit": "℃", "target": 50}})["questions"][0]
+    assert q["kind"] == "target" and "50.5°C는 목표 50°C보다 0.5°C 높아요" == q["answer"]
+
+
+@pytest.mark.parametrize("scale", [1, 0.001, 1e-9, 1e-12])
+def test_h29_change_evidence_recomputes_to_the_answer(scale):
+    import tables
+    rows = _moves({"A": (0, 11), "B": (0, 14)})
+    q = _h26(rows, {"s": _sum_item(scale=scale)})[0]
+    data = {"tables": {"t": {"name": "생산", "grain": "g", "asof": "a", "columns": MONTHLY, "rows": rows}}}
+    def series(rule):
+        return {p["label"]: p["value"] * rule.get("scale_after", 1) for p in tables.compute(data, rule)[0]["series"]}
+    total, before, after = map(series, q["evidence"]["rules"])
+    assert after["B"] - before["B"] == pytest.approx(_facts(q)["B"], rel=1e-9, abs=0) == pytest.approx(14 * scale, rel=1e-9, abs=0)
+    assert total["2026-02"] - total["2026-01"] == pytest.approx(_facts(q)["전체 증감"], rel=1e-9, abs=0)
+
+
+# ---------- HANDOFF section 30: §29 re-audit fixes ----------
+
+def test_h30_question_facts_change_and_target_gap_require_context(tmp_path):
+    import json
+    import editor
+    from playwright.sync_api import sync_playwright
+    from test_source_table_ui import make_cross_html
+
+    draft = tmp_path / "시안.html"
+    draft.write_text(make_cross_html(), encoding="utf-8")
+    ed = editor.Editor(draft)
+    st = ed.api("state", {})
+    col_key = ed.api("table", {})["tables"]["sales"]["columns"][2]["key"]
+    ed.api("rebind", {"version": st["version"], "edits": [{"table": "sales", "row": 5, "col": col_key, "value": 55}]})
+
+    ideas = [
+        {"type": "time", "first": "trend", "width": 4, "name": "가", "why": "독일 매출이 25원입니다."},
+        {"type": "time", "first": "trend", "width": 4, "name": "나", "why": "전체 매출이 35원입니다."},
+        {"type": "time", "first": "trend", "width": 4, "name": "다", "why": "독일이 +25원 늘었어요."},
+    ]
+    (tmp_path / "시안.ideas.json").write_text(json.dumps(ideas, ensure_ascii=False), encoding="utf-8")
+    server, url = _start_editor_server(draft)
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            page = browser.new_page(viewport={"width": 1360, "height": 900})
+            page.goto(url, wait_until="networkidle")
+            cards = page.locator(".idea-card")
+            cards.first.wait_for(state="visible", timeout=5000)
+            texts = [c.inner_text() for c in cards.all()]
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+    assert "추천 문구의 25원을 확인할 수 없어 뺐어요" in texts[0]
+    assert "추천 문구의 35원을 확인할 수 없어 뺐어요" in texts[1]
+    assert "확인할 수 없어" not in texts[2]
+
+    # Equipment target question: gap fact 3.75%p requires target/gap wording.
+    eq_texts = _notices(tmp_path, "equipment", [
+        {"type": "target", "first": "main", "why": "현재 가동률 3.75%p입니다."},
+        {"type": "target", "first": "main", "why": "목표보다 3.75%p 낮아요."},
+        {"type": "target", "first": "main", "why": "목표에 3.75%p 못 미쳐요."},
+    ])
+    assert "추천 문구의 3.75%p" in eq_texts[0] and "확인할 수 없어" in eq_texts[0]
+    assert "확인할 수 없어" not in eq_texts[1]
+    assert "확인할 수 없어" not in eq_texts[2]
+
+
+def test_h30_checkable_preserves_small_delta_on_large_baseline():
+    import questions
+    import tables
+    cases = [
+        (1e-12, [["2026-01", "A", "CVD", 1_000_000_000_000], ["2026-01", "B", "CVD", 1_000_000_000_000],
+                 ["2026-02", "A", "CVD", 1_000_000_000_011], ["2026-02", "B", "CVD", 1_000_000_000_014]], 1.4e-11, 2.5e-11),
+        (1e-9, [["2026-01", "A", "CVD", 1e9], ["2026-01", "B", "CVD", 1e9],
+                ["2026-02", "A", "CVD", 1e9 + 0.04], ["2026-02", "B", "CVD", 1e9 + 0.06]], 6e-11, 1e-10),
+    ]
+    for scale, rows, exp_b, exp_ov in cases:
+        q = _h26(rows, {"s": _sum_item(scale=scale)})[0]
+        data = {"tables": {"t": {"name": "생산", "grain": "g", "asof": "a", "columns": MONTHLY, "rows": rows}}}
+        def series(rule):
+            s = questions.exact(rule.get("scale_after", 1))
+            return {p["label"]: questions.exact(p["value"]) * s for p in tables.compute(data, rule)[0]["series"]}
+        total, before, after = map(series, q["evidence"]["rules"])
+        assert "scale_after" in q["evidence"]["rules"][1] and "scale_after" in q["evidence"]["rules"][2]
+        assert float(after["B"] - before["B"]) == pytest.approx(exp_b, rel=1e-6, abs=0)
+        assert float(total["2026-02"] - total["2026-01"]) == pytest.approx(exp_ov, rel=1e-6, abs=0)
+
+
+def test_h30_word_boundaries_and_natural_korean_wording():
+    import parts
+    from playwright.sync_api import sync_playwright
+    catalog = parts.catalog()
+    def part(shape, values, title="두께"):
+        return {"values": values, "profile": inventory.profile(shape, values, title, catalog), "title": title}
+    steps = part("series", {"unit": "nm", "series": [{"label": f"2026-0{i}", "value": v} for i, v in enumerate((100, 30, None, 40), 1)]})
+    met = part("series", {"unit": "nm", "limits": {"lower": 49, "upper": 51},
+                          "series": [{"label": f"{i:02d}:00", "value": v} for i, v in enumerate((50.1, 50.0, None, 50.3, 50.6, 50.7, 51.2, 50.9), 6)]})
+    temp = part("single", {"value": 50.5, "target": 50, "unit": "°C"}, "온도")
+    cases = [
+        # P1-3: 1-syllable substring false positives must be rejected
+        (steps, "선폭 70nm입니다", False), (met, "선폭 1.2nm입니다", False),
+        (steps, "오늘 10nm입니다", False), (met, "오늘의 값은 0.3nm입니다", False),
+        (steps, "한 줄 10nm입니다", False),
+        # P2-5: natural Korean wording must be accepted
+        (steps, "빠진 값이 1개 있어요", True), (steps, "비어 있는 값이 1개 있어요", True),
+        (steps, "빈 값이 1개 있어요", True), (steps, "측정값 1개 빠졌어요", True),
+        (steps, "70nm만큼 흔들렸어요", True), (steps, "70nm만큼 변동했어요", True),
+        (met, "최고와 최저 사이 1.2nm입니다", True),
+        (steps, "10nm만큼 늘었어요", True), (steps, "10nm 정도 올랐어요", True),
+        (met, "0.3nm만큼 줄었어요", True), (met, "규격 외 1건입니다", True),
+        (temp, "목표에 0.5°C 못 미쳐요", True), (temp, "현재 온도가 0.5°C입니다", False),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const f = make([]);
+            return arg.map(([part, why]) => {
+              document.body.replaceChildren();
+              const node = document.createElement("div");
+              node.setAttribute("data-values", JSON.stringify(part.values));
+              document.body.append(node);
+              f.setItems([{id: "p", title: part.title, node, profile: part.profile}]);
+              return f.verifyIdeaText({name: "", why}, f.buildVerificationPool({first: "p"}, null)).valid;
+            });
+        """, [c[:2] for c in cases])
+        browser.close()
+    assert [(c[1], ok) for c, ok in zip(cases, got) if ok is not c[2]] == []
+
+
+def test_h30_null_event_end_does_not_add_negative_duration():
+    import parts
+    from playwright.sync_api import sync_playwright
+    ev_vals = {"unit": "분", "events": [{"start": 0, "end": 60, "label": "RUN"}, {"start": 100, "end": None, "label": "PM"}]}
+    ev_prof = inventory.profile("events", ev_vals, "상태", parts.catalog())
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const f = make([]);
+            document.body.replaceChildren();
+            const node = document.createElement("div");
+            node.setAttribute("data-values", JSON.stringify(arg.values));
+            document.body.append(node);
+            f.setItems([{id: "ev", title: "상태", node, profile: arg.profile}]);
+            const pool = f.buildVerificationPool({first: "ev"}, null);
+            return [
+              f.verifyIdeaText({name: "", why: "구간이 -100분입니다."}, pool).valid,
+              f.verifyIdeaText({name: "", why: "구간이 60분입니다."}, pool).valid,
+            ];
+        """, {"values": ev_vals, "profile": ev_prof})
+        browser.close()
+    assert got == [False, True]
+
+
+def test_h30_scale_unit_handles_jo_shift_and_million_won():
+    import parts
+    from playwright.sync_api import sync_playwright
+    catalog = parts.catalog()
+    shift = {"values": {"value": 3, "unit": "조"}, "profile": inventory.profile("single", {"value": 3, "unit": "조"}, "근무", catalog)}
+    mill = {"values": {"value": 1.5, "unit": "백만원"}, "profile": inventory.profile("single", {"value": 1.5, "unit": "백만원"}, "매출", catalog)}
+    cases = [
+        (shift, "근무가 3조입니다.", True),
+        (shift, "불량이 3,000,000,000,000개입니다.", False),
+        (mill, "매출이 1.5백만원입니다.", True),
+        (mill, "매출이 150만원입니다.", True),
+        (mill, "매출이 1,500,000원입니다.", True),
+        (mill, "매출이 1.5원입니다.", False),
+    ]
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        got = _ideas_functions(browser.new_page(), """
+            const f = make([]);
+            return arg.map(([part, why]) => {
+              document.body.replaceChildren();
+              const node = document.createElement("div");
+              node.setAttribute("data-values", JSON.stringify(part.values));
+              document.body.append(node);
+              f.setItems([{id: "p", title: "지표", node, profile: part.profile}]);
+              return f.verifyIdeaText({name: "", why}, f.buildVerificationPool({first: "p"}, null)).valid;
+            });
+        """, [c[:2] for c in cases])
+        browser.close()
+    assert [(c[1], ok) for c, ok in zip(cases, got) if ok is not c[2]] == []
+
+
+def test_h30_target_unit_spelling_merges_and_fixes_particle():
+    import questions
+    assert questions.josa("101℃", "은", "는") == "101℃는"
+    assert questions._plain_unit("㎕") == questions._plain_unit("µL")
+    assert questions._plain_unit("㎖") == questions._plain_unit("mL")
+    cols = [{"key": "tm", "name": "시각", "type": "time"}, {"key": "temp", "name": "온도", "type": "number", "unit": "°C"}]
+    data = {"version": 1, "edits": [], "tables": {"t": {"name": "챔버", "grain": "1회", "asof": "14:00", "columns": cols, "rows": [["14:00", 50.5]]}},
+            "items": {"cur": {"table": "t", "shape": "single", "measure": {"op": "last", "col": "temp", "scale": 2}}}}
+    meta = {"cur": {"part": "p1", "title": "온도", "unit": "°C", "targets": [
+        {"part": "p1", "title": "온도A", "unit": "°C", "target": 100},
+        {"part": "p2", "title": "온도B", "unit": "℃", "target": 100},
+    ]}}
+    qs = [q for q in questions.from_data(data, meta)["questions"] if q["kind"] == "target"]
+    assert len(qs) == 1
+    assert qs[0]["answer"] == "101°C는 목표 100°C보다 1°C 높아요"

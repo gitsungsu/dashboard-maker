@@ -93,13 +93,35 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     alerts: "알림 확인", events: "시간 구간", time: "추세 분석", points: "관계 분석",
     matrix: "구간 비교", segments: "구성 비교", sample: "관측값 분석", table: "상세 내역"};
 
-  function evaluateEvidence(ev, profile) {
+  // "2026-02 → 2026-03", "2026-02–2026-03" or just the later moment.
+  function samePeriod(period, from, to) {
+    const ends = String(period).split(/[–—→~]/).map(s => s.trim()).filter(Boolean);
+    return ends.length === 1 ? ends[0] === to : ends.length === 2 && ends[0] === from && ends[1] === to;
+  }
+
+  // The latest change of this very part. A part without a time series can only rely on its own change question.
+  function latestChange(profile, id) {
+    const {change, previous_label: from, latest_label: to} = profile.stats || {};
+    if (typeof change === "number") return {change, from, to};
+    for (const q of config.questions?.questions || []) {
+      const fact = q.kind === "change" && q.part && q.part === id && q.facts?.find(f => f.label === "전체 증감");
+      if (!fact || plainUnit(fact.unit) !== plainUnit(profile.unit)) continue;
+      const [, start, end] = /^(.+?) → (\S+)/.exec(q.question) || [];
+      return {change: fact.value, from: start, to: end};
+    }
+    return null;
+  }
+
+  // Equal up to floating noise at the size of the numbers compared, however small the unit makes them.
+  const near = (a, b, size) => Math.abs(a - b) <= 1e-9 * Math.abs(size);
+
+  function evaluateEvidence(ev, profile, id) {
     if (!ev || !ev.op || !profile) return {valid: true, text: ""};
     const stats = profile.stats || {};
-    if (ev.unit && profile.unit && String(ev.unit).trim() !== String(profile.unit).trim()) {
+    if (ev.unit && profile.unit && plainUnit(ev.unit) !== plainUnit(profile.unit)) {
       return {valid: false, text: "단위 변경(" + ev.unit + " → " + profile.unit + ")"};
     }
-    if (ev.period && profile.axis) {
+    if (ev.period && profile.axis && ev.op !== "delta") {
       const axisText = profile.axis.join("–");
       if (!axisText.includes(String(ev.period)) && String(ev.period) !== profile.axis[0] + "–" + profile.axis[1]) {
         const joined = profile.axis.join(" → ");
@@ -134,14 +156,13 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
         return {valid: true, text: "최신 " + latestVal + (profile.unit || "")};
       }
       case "delta": {
-        if (stats.min === undefined || stats.max === undefined) return {valid: false, text: "비교 값 없음"};
-        if (ev.value !== undefined && typeof ev.value === "number") {
-          const span = stats.max - stats.min;
-          const qDelta = (config.questions?.questions || []).find(q => q.kind === "change")?.facts?.find(f => f.label === "전체 증감")?.value;
-          const matchDelta = Math.abs(span - ev.value) <= 1e-6 || (typeof qDelta === "number" && Math.abs(qDelta - ev.value) <= 1e-6);
-          if (!matchDelta) return {valid: false, text: "증감 값 변경"};
+        const latest = latestChange(profile, id);
+        if (!latest) return {valid: false, text: "비교할 두 시점 없음"};
+        if (ev.period && !samePeriod(ev.period, latest.from, latest.to)) return {valid: false, text: "비교 기간 변경"};
+        if (typeof ev.value === "number" && Math.abs(latest.change - ev.value) > 1e-9 * Math.max(Math.abs(latest.change), Math.abs(ev.value))) {
+          return {valid: false, text: "증감 값 변경"};
         }
-        return {valid: true, text: "범위 " + stats.min + "~" + stats.max + (profile.unit || "")};
+        return {valid: true, text: latest.from + " → " + latest.to + " " + (latest.change > 0 ? "+" : "") + formatFactValue(latest.change, profile.unit)};
       }
       case "count": {
         const cnt = stats.valid_count ?? profile.count;
@@ -159,12 +180,12 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       }
       case "target_gap": {
         if (profile.target === undefined || profile.target === null) return {valid: false, text: "목표값 없음"};
-        if (ev.target !== undefined && typeof ev.target === "number" && Math.abs(profile.target - ev.target) > 1e-6) {
+        if (ev.target !== undefined && typeof ev.target === "number" && !near(profile.target, ev.target, profile.target)) {
           return {valid: false, text: "목표값 변경"};
         }
         if (ev.value !== undefined && typeof ev.value === "number") {
           const curVal = stats.latest ?? stats.value;
-          if (typeof curVal !== "number" || Math.abs((curVal - profile.target) - ev.value) > 1e-6) {
+          if (typeof curVal !== "number" || !near(curVal - profile.target, ev.value, Math.max(Math.abs(curVal), Math.abs(profile.target)))) {
             return {valid: false, text: "목표 차이 변경"};
           }
         }
@@ -191,7 +212,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       if (ev.requires?.includes("orderedTime") && item.profile.type !== "time") {
         return {valid: false, text: "시간 순서를 확인할 수 없음"};
       }
-      const result = evaluateEvidence(ev, item.profile);
+      const result = evaluateEvidence(ev, item.profile, item.id);
       if (!result.valid) return result;
       if (result.text) texts.push((item === candidate ? "" : item.title + " ") + result.text);
     }
@@ -271,48 +292,76 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     return (code >= 0 && code < 11172 ? code % 28 : "013678lmnr".includes(last)) ? "을" : "를";
   }
 
-  function buildVerificationPool() {
+  // Values come only from the parts a suggestion names and the computed questions about them.
+  // Names and units stay draft-wide: they say what a word is, not which number is right.
+  function buildVerificationPool(idea, codeQ) {
     const nums = [];
     const labels = new Set();
     const units = new Set();
-    const addNum = (n, unit) => {
-      if (typeof n === "number" && Number.isFinite(n)) nums.push({n, unit: String(unit || "").trim()});
+    // about: the words that must stand next to the number, for values that are not the measured amount itself.
+    const addNum = (n, unit, about) => {
+      if (typeof n === "number" && Number.isFinite(n)) nums.push({n, unit: String(unit || "").trim(), about});
     };
     const addLabel = s => {
       if (s !== null && s !== undefined && String(s).trim()) labels.add(String(s).trim());
     };
     const factsMap = new Map();
-    for (const q of (config.questions?.questions || [])) {
+    const refs = [idea?.first, idea?.next, ...[].concat(idea?.evidence || []).map(ev => ev.id)].filter(Boolean);
+    const scope = new Set((items || []).filter(item => refs.includes(item.id) || refs.includes(item.title)));
+    const ids = new Set([...scope].map(item => item.id));
+    const questions = config.questions?.questions || [];
+    // The card's own question comes first, so its value wins a shared {label}.
+    const own = new Set([codeQ, ...questions.filter(q => ids.has(q.part))].filter(Boolean));
+    for (const q of questions) {
       for (const f of (q.facts || [])) {
+        if (f.unit) units.add(String(f.unit).trim());
+        addLabel(f.label);
+      }
+    }
+    for (const q of own) {
+      const qFacts = q.facts || [];
+      const overallIdx = q.kind === "change" ? qFacts.findIndex(f => f.label === "전체 증감") : -1;
+      qFacts.forEach((f, idx) => {
         if (typeof f.value === "number") {
-          addNum(f.value, f.unit);
+          let about = {결측: ABOUT.missing, "규격 이탈": ABOUT.outside}[f.label];
+          if (!about && q.kind === "target" && f.label === "차이") about = ABOUT.target;
+          else if (!about && q.kind === "change" && (f.label === "전체 증감" || (overallIdx >= 0 && idx < overallIdx))) {
+            about = ABOUT.change;
+          }
+          addNum(f.value, f.unit, about);
           if (f.label && !factsMap.has(f.label)) {
             factsMap.set(f.label, formatFactValue(f.value, f.unit || ""));
           }
         }
-        if (f.unit) units.add(String(f.unit).trim());
-        addLabel(f.label);
-      }
+      });
     }
     for (const item of (items || [])) {
       const p = item.profile;
       if (!p) continue;
       if (p.unit) units.add(String(p.unit).trim());
+      for (const a of (p.axis || [])) addLabel(a);
+      addLabel(item.title);
+      addLabel(p.asof);
+      if (!scope.has(item)) continue;
       if (p.target !== null && p.target !== undefined) addNum(p.target, p.unit);
       if (p.limits) {
         addNum(p.limits.lower, p.unit);
         addNum(p.limits.upper, p.unit);
       }
-      if (typeof p.count === "number") addNum(p.count);
-      if (typeof p.missing === "number") addNum(p.missing);
-      for (const a of (p.axis || [])) addLabel(a);
-      for (const [stKey, stVal] of Object.entries(p.stats || {})) {
-        if (typeof stVal === "number") addNum(stVal, stKey.endsWith("_count") ? "" : p.unit);
+      const st = p.stats || {}, gapUnit = p.unit === "%" ? "%p" : p.unit;
+      if (p.shape !== "single" && !["single", "target"].includes(p.type)) addNum(p.count, "", ABOUT.count);
+      addNum(p.missing, "", ABOUT.missing);
+      addNum(st.valid_count, "", ABOUT.count);
+      addNum(st.excursion_count, "", ABOUT.outside);
+      addNum(st.change, gapUnit, ABOUT.change);
+      if (typeof st.max === "number" && typeof st.min === "number") addNum(st.max - st.min, gapUnit, ABOUT.range);
+      const current = st.latest ?? st.value;
+      if (typeof current === "number" && typeof p.target === "number") addNum(current - p.target, gapUnit, ABOUT.target);
+      for (const [stKey, stVal] of Object.entries(st)) {
+        if (typeof stVal === "number") { if (stKey !== "change" && !stKey.endsWith("_count")) addNum(stVal, p.unit); }
         else if (Array.isArray(stVal)) stVal.forEach(x => { if (typeof x === "number") addNum(x, p.unit); else addLabel(x); });
         else if (typeof stVal === "string") addLabel(stVal);
       }
-      addLabel(item.title);
-      addLabel(p.asof);
     }
     // Live dm-data JSON table cells & limits
     try {
@@ -323,16 +372,15 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
           addLabel(tbl.asof);
           for (const col of (tbl.columns || [])) {
             if (col.unit) units.add(String(col.unit).trim());
-            if (col.limits) {
-              addNum(col.limits.lower, col.unit);
-              addNum(col.limits.upper, col.unit);
-            }
           }
+          // "3개 시장" counts the different values of the column named 시장.
+          (tbl.columns || []).forEach((col, at) => {
+            if (col.type === "number" || tbl.columns.some(other => other.type === "number" && other.name === col.name)) return;
+            const different = new Set((tbl.rows || []).map(row => row[at]).filter(cell => cell !== null));
+            addNum(different.size, "", escapeRe(col.name));
+          });
           for (const row of (tbl.rows || [])) {
-            row.forEach((cell, at) => {
-              if (typeof cell === "number") addNum(cell, tbl.columns[at]?.unit);
-              else addLabel(cell);
-            });
+            row.forEach(cell => { if (typeof cell !== "number") addLabel(cell); });
           }
         }
       }
@@ -340,16 +388,27 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     // Also read data-values JSON directly from draft parts (handles single/series/matrix values).
     if (draft) {
       for (const node of document.querySelectorAll("[data-values]")) {
+        const mine = [...scope].some(item => item.node === node);
         try {
           const v = JSON.parse(node.getAttribute("data-values") || "{}");
           if (v.unit) units.add(String(v.unit).trim());
+          for (const pt of [...(v.series || []), ...(v.rows || [])]) addLabel(pt?.label);
+          if (!mine) continue;
           if (typeof v.value === "number") addNum(v.value, v.unit);
           if (typeof v.target === "number") addNum(v.target, v.unit);
-          if (typeof v.excluded === "number") addNum(v.excluded);
+          addNum(v.excluded, "", ABOUT.missing);
           if (v.limits) { addNum(v.limits.lower, v.unit); addNum(v.limits.upper, v.unit); }
-          for (const pt of (v.series || [])) { if (pt && typeof pt.value === "number") addNum(pt.value, v.unit); addLabel(pt?.label); }
-          for (const rw of (v.rows || [])) { if (rw && typeof rw.value === "number") addNum(rw.value, v.unit); addLabel(rw?.label); }
+          for (const pt of (v.series || [])) { if (pt && typeof pt.value === "number") addNum(pt.value, v.unit); }
+          for (const rw of (v.rows || [])) { if (rw && typeof rw.value === "number") addNum(rw.value, v.unit); }
           for (const row of (v.matrix || [])) { if (Array.isArray(row)) row.forEach(n => addNum(n, v.unit)); }
+          if (v.x_unit) units.add(String(v.x_unit).trim());
+          for (const pt of (v.points || [])) { addNum(pt?.x, v.x_unit); addNum(pt?.y, v.unit); }
+          for (const ev of (v.events || [])) {
+            addNum(ev?.start, v.unit);
+            addNum(ev?.end, v.unit);
+            if (typeof ev?.start === "number" && typeof ev?.end === "number") addNum(ev.end - ev.start, v.unit);
+          }
+          for (const rw of (v.rows || [])) Object.values(rw?.segments || {}).forEach(n => addNum(n, v.unit));
         } catch {}
       }
     }
@@ -364,21 +423,90 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     });
   }
 
-  const SCALE = {천: 1e3, 만: 1e4, 억: 1e8, 조: 1e12};
+  const SCALE = {
+    백: 1e2, 천: 1e3, 만: 1e4, 십만: 1e5, 백만: 1e6, 천만: 1e7,
+    억: 1e8, 십억: 1e9, 백억: 1e10, 천억: 1e11, 조: 1e12, 십조: 1e13, 백조: 1e14, 천조: 1e15,
+  };
+  const SCALE_KEYS = Object.keys(SCALE).sort((a, b) => b.length - a.length);
+  const SCALE_CAPTURE = SCALE_KEYS.join("|");
   const COUNTERS = new Set(["건", "회", "개", "명", "대", "점"]);
-  const NUMBER_RE = /([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*([천만억조])?\s*(%p|%|원|nm|°C|℃|분|초|시간|건|회|대|명|개|점|배|kg|g|mm|cm|m|kWh|kW|MW|Wh)?/g;
+  // Latin, Greek and symbol units are read whole: ms is never m.
+  const HANGUL_UNITS = "원 달러 유로 엔 위안 파운드 분 초 시간 일 주 개월 건 회 대 명 개 점 배 장 통 병 잔 권 호 곳 톤".split(" ");
+  const SYMBOL_UNIT = "[\\p{Script=Latin}\\p{Script=Greek}\\p{Sc}µ%‰°℃℉′″][\\p{Script=Latin}\\p{Script=Greek}µ%°℃℉\\d²³⁻¹]*";
+  const escapeRe = text => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const plainUnit = unit => String(unit || "").normalize("NFKC").replace(/\s/g, "").replace(/^([fpnμmdkMGT]?)l$/, "$1L");
+  // Split a Korean scale prefix only when a real base unit follows (so standalone "조" stays a shift unit).
+  function splitScaleUnit(rawUnit) {
+    const p = plainUnit(rawUnit);
+    for (const prefix of SCALE_KEYS) {
+      if (p.startsWith(prefix) && p.length > prefix.length) {
+        return [SCALE[prefix], p.slice(prefix.length)];
+      }
+    }
+    return [1, p];
+  }
+
+  // Units of the draft such as 층 or dB(A) join the general list. Longest first, so 개월 is not read as 개.
+  function numberPattern(units) {
+    const longest = list => [...new Set(list)].sort((a, b) => b.length - a.length).map(escapeRe);
+    const own = [...units].filter(Boolean), hangul = unit => /^[가-힣]/.test(unit);
+    const words = longest([...HANGUL_UNITS, ...own.filter(hangul)]);
+    const symbols = longest(own.filter(unit => !hangul(unit))).map(unit => unit + "(?![\\p{Script=Latin}\\p{Script=Greek}µ\\d²³⁻¹])");
+    const single = "(?:" + [...symbols, SYMBOL_UNIT, ...words].join("|") + ")";
+    return new RegExp("([+-]?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\s*(" + SCALE_CAPTURE + ")?\\s*("
+      + single + "(?:\\s*[/·]\\s*" + single + ")*)?", "gu");
+  }
+
   const STRUCT_PHRASE_RE = /상위\s*\d+\s*개|하위\s*\d+\s*개|\d+\s*열|\d+\s*행|\d+\s*칸|\d+\s*번(?:째)?|\d+\s*단계|\d+\s*가지|\d+\s*시안/g;
   const TIME_TOKEN_RE = /\d{4}[-./]\d{1,2}(?:[-./]\d{1,2})?|\d{1,2}:\d{2}(?::\d{2})?|\d{4}\s*년(?:\s*\d{1,2}\s*월)?(?:\s*\d{1,2}\s*일)?|\d{1,2}\s*월(?:\s*\d{1,2}\s*일)?|\d\s*분기/g;
 
-  // A number is accepted at the precision it is written with, and only with the unit of the stored value.
-  function numberMatchesPool(text, scale, unit, nums) {
+  // Counts, spreads and changes are true only of what they describe: 결측 1개 does not confirm 불량 1개.
+  // One-syllable terms (폭, 늘, 줄) require Korean word boundaries or verb inflections to avoid 선폭/오늘/한 줄 false positives.
+  const ABOUT = {
+    count: "관측|시점|항목|유효|알림|기록|구간|자료|데이터|측정",
+    missing: "결측|빈\\s*칸|빈\\s*값|비었|비어|누락|제외|빠진|빠졌|빠져",
+    outside: "이탈|벗어|초과|규격\\s*외|범위\\s*외",
+    change: "직전|증감|증가|감소|변화|상승|하락|올랐|올라|내렸|내려|커졌|커져|작아졌|작아져|차이|(?<![가-힣])(?:늘었|늘어|늘며|늘고|줄었|줄어|줄며|줄고)",
+    range: "범위|변동|격차|차이|흔들|오르내|최고[와과·\\s]*최저\\s*사이|(?<![가-힣])폭",
+    target: "목표|차이|부족|초과|미달|못\\s*미치|못\\s*미쳐|모자라",
+  };
+  const FILLER = "(?:\\s|값|수|치|폭|된|난|한|있는|은|는|이|가|도|만|의|에|에서|으로|로|총|모두|약|정도|만큼|보다|까지|대비|와|과|건수|행|칸|측정|시점|자료|:)*";
+
+  function saidAbout(about, before, after) {
+    return new RegExp("(?:" + about + ")" + FILLER + "$").test(before) || new RegExp("^" + FILLER + "(?:" + about + ")").test(after);
+  }
+
+  // A number is accepted at the precision it is written with, and only with the unit and explicit sign of the stored value.
+  function numberMatchesPool(text, scale, unit, nums, before = "", after = "") {
     const clean = text.replace(/,/g, "");
-    const factor = SCALE[scale] || 1;
-    const decimals = clean.includes(".") ? clean.split(".")[1].length : 0;
+    const explicitSign = clean.startsWith("+") || clean.startsWith("-");
+    const rawScaleFactor = SCALE[scale] || 1;
+    const [unitPrefixFactor, baseUnit] = unit ? splitScaleUnit(unit) : [1, ""];
+    const factor = rawScaleFactor * unitPrefixFactor;
+    const [mantissa, exponent = "0"] = clean.toLowerCase().split("e");
+    const decimals = (mantissa.split(".")[1] || "").length;
     const target = Number(clean) * factor;
-    const slack = factor * Math.pow(10, -decimals) / 2 + 1e-9;
-    const sameUnit = u => !unit || u === unit || (!u && COUNTERS.has(unit)) || (unit === "℃" && u === "°C");
-    return nums.some(({n, unit: u}) => sameUnit(u) && Math.min(Math.abs(n - target), Math.abs(Math.abs(n) - target)) <= slack);
+    const half = factor * Math.pow(10, Number(exponent) - decimals) / 2;
+    const slack = half + Math.min(1e-9, half * 1e-6);
+    const sameUnit = (storedU, wantU) => !wantU || plainUnit(storedU) === plainUnit(wantU) || (!storedU && COUNTERS.has(wantU));
+    return nums.some(({n: stored, unit: storedUnit, about}) => {
+      if (about && !saidAbout(about, before, after)) return false;
+      // Handle standalone scale-homonym units like shift "조" (e.g. "3조") without expanding them to 1e12.
+      if (!unit && scale && plainUnit(storedUnit) === scale) {
+        const directTarget = Number(clean);
+        const directHalf = Math.pow(10, Number(exponent) - decimals) / 2;
+        const directSlack = directHalf + Math.min(1e-9, directHalf * 1e-6);
+        const dist = explicitSign ? Math.abs(stored - directTarget)
+          : Math.min(Math.abs(stored - directTarget), Math.abs(Math.abs(stored) - directTarget));
+        return dist <= directSlack;
+      }
+      // A unit such as 천개 or 백만원 carries its own scale: 1.4천개 is 1,400개, 1.5백만원 is 1,500,000원.
+      const [storedFactor, u] = splitScaleUnit(storedUnit);
+      const n = stored * storedFactor;
+      if (!sameUnit(u, baseUnit)) return false;
+      const dist = explicitSign ? Math.abs(n - target) : Math.min(Math.abs(n - target), Math.abs(Math.abs(n) - target));
+      return dist <= slack;
+    });
   }
 
   // "3월", "2026년" and "2026년 3월" name the same moment as the label "2026-03".
@@ -407,6 +535,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       limit: applyTemplates(idea.limit || "", pool.factsMap),
     };
     const texts = [substituted.name, substituted.question, substituted.why, substituted.limit].filter(Boolean);
+    const numberRe = numberPattern(pool.units);
     for (const raw of texts) {
       // Reject unresolved {label} placeholders that do not exist in current computed facts.
       const unresolved = /\{([^}]+)\}/.exec(raw);
@@ -425,8 +554,9 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
         if (!timeKnown(token.trim(), pool.labels)) return refuse(token.trim());
       }
       cleaned = cleaned.replace(TIME_TOKEN_RE, " ").replace(STRUCT_PHRASE_RE, " ");
-      for (const m of cleaned.matchAll(NUMBER_RE)) {
-        if (!numberMatchesPool(m[1], m[2], m[3], pool.nums)) return refuse(m[0].trim());
+      for (const m of cleaned.matchAll(numberRe)) {
+        const end = m.index + m[0].length;
+        if (!numberMatchesPool(m[1], m[2], m[3], pool.nums, cleaned.slice(0, m.index), cleaned.slice(end))) return refuse(m[0].trim());
       }
     }
     return {valid: true, token: null, notice: "", text: substituted};
@@ -439,7 +569,6 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
     const seenPlans = new Set();
     const origKey = planKey(items);
     const codeQuestions = config.questions?.questions || [];
-    const pool = buildVerificationPool();
     return roles.map(([role, types], index) => {
       const idea = config.ideas?.[index];
       const codeQ = codeQuestions[index] || null;
@@ -447,7 +576,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       const matches = idea && items.filter(item => item.id === idea.first || item.title === idea.first);
       const candidate = matches?.length === 1 ? matches[0] : null;
       const evCheck = idea?.evidence && candidate ? evaluateAll(idea.evidence, candidate) : {valid: true, text: ""};
-      const textCheck = idea ? verifyIdeaText(idea, pool) : {valid: true, notice: "", text: {}};
+      const textCheck = idea ? verifyIdeaText(idea, buildVerificationPool(idea, codeQ)) : {valid: true, notice: "", text: {}};
       const typeMatch = candidate && idea && (idea.type ? idea.type === candidate.profile?.type : types.includes(candidate.profile?.type));
       const curated = Boolean(candidate && idea.name && idea.why && known(candidate) && typeMatch && evCheck.valid && textCheck.valid);
       const staleReason = candidate && idea && !curated && known(candidate)
