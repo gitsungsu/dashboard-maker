@@ -180,7 +180,7 @@ function createIdeas({config, editor, el, button, api, partById, safeText, paint
       case "missing": {
         const counts = missingCounts(profile);
         if (typeof ev.value === "number" && !counts.includes(ev.value)) return {valid: false, text: "결측 수 변경"};
-        return {valid: true, text: "결측 " + (ev.value ?? counts[0]) + "개"};
+        return {valid: true, text: "결측 " + (typeof ev.value === "number" ? ev.value : counts[0]) + "개"};
       }
       case "target_gap": {
         if (profile.target === undefined || profile.target === null) return {valid: false, text: "목표값 없음"};

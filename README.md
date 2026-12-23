@@ -155,4 +155,14 @@ GitHub에는 용어 데이터 원본 파일을 올리지 않았습니다. 그래
 
 ## 라이선스
 
-아직 정하지 않았습니다.
+직접 만든 코드와 문서는 [MIT License](LICENSE)입니다. 아래 자료는 MIT가 아니라 각자의 라이선스를 따릅니다. 이 스킬을 복사하거나 고쳐서 배포할 때는 해당 고지를 함께 남겨 주세요.
+
+| 자료 | 위치 | 라이선스 |
+|---|---|---|
+| impeccable | `references/design/impeccable/` | Apache License 2.0 (일부 MIT 고지 포함) |
+| hallmark | `references/design/hallmark/` | MIT |
+| unslop 원문과 이를 줄인 문서 | `references/design/unslop/`, `references/unslop.md`, `references/cjk.md` | CC BY 4.0 |
+| 공개 데이터 시안의 자료 | `assets/examples/` | 위 표의 주제별 라이선스 |
+| 한 페이지 설명서에 들어간 Archify와 글꼴 | `docs/explainer.html` | Apache License 2.0, 글꼴(JetBrains Mono·Excalifont)은 SIL OFL 1.1 |
+
+`references/`와 `assets/`는 `.claude/skills/dashboard-maker/` 아래에 있습니다.

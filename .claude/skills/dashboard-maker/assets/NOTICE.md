@@ -16,6 +16,11 @@
 - `skystarmedia/hallmark-skill` v2.0.0 (`7da0d4a436552d38b9b5af9a69e2abb2f757b3d3`), MIT License (`references/design/hallmark/LICENSE`).
 - `heydamir/unslop` (`7b01aa91a3f0074dadc00d6d4b3d098ab12dcbfd`), CC BY 4.0 (`references/design/unslop/LICENSE`).
 
+## 한 페이지 설명서 (`docs/explainer.html`)
+
+- [Archify](https://github.com/tt-a1i/archify), Apache License 2.0. Copyright (c) 2026 tt-a1i (Archify), Copyright (c) 2025 Cocoon AI. 이 도구로 만든 파일이라 실행 코드와 화면 틀이 들어 있습니다. 고지 원문은 파일 안의 `archify-software-notices`에 있습니다.
+- 글꼴 [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono)와 [Excalifont](https://github.com/excalidraw/excalifont), SIL Open Font License 1.1.
+
 ## 공개 데이터 시안 모음 출처 (`assets/examples/`)
 
 Vega 수록 6종 기준 커밋: `vega/vega-datasets@26a83be04c055de257b9807d189a8ee409a14935`
