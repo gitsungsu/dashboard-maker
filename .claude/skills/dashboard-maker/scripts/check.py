@@ -37,7 +37,14 @@ MESSAGES = {
     "keep-all": ("한글 단어가 중간에서 끊길 수 있어요", "단어 단위 줄바꿈을 켜 주세요."),
     "unit": ("값의 단위가 없어요", "숫자 옆이나 기준 줄에 단위를 적어 주세요."),
     "asof": ("기준 시각이 없어요", "언제 잰 값인지 적어 주세요."),
+    "source": ("공개 자료 출처가 없어요", "기준 줄에 공개 자료와 출처 이름을 표시해 주세요."),
     "fake": ("가짜 데이터 표시가 없어요", "값의 기준 줄에 ‘가짜 데이터’를 적어 주세요."),
+    "mismatch": ("화면에 보이는 값과 저장된 데이터가 달라요", "표시값과 저장 데이터 중 기준을 맞춰 주세요."),
+    "stale": ("값이 바뀌었는데 비교 문구는 예전 그대로예요", "비교 문구를 고치거나 지우고, 그대로 맞다면 그대로 두기를 골라 주세요."),
+    "shared": ("같은 자료를 쓰는 부품끼리 값이 달라요", "맞는 값을 확인해 두 부품을 같게 고쳐 주세요."),
+    "derived": ("원본 표로 계산한 값과 달라요", "원본 표를 고치거나 이 부품을 따로 쓰도록 정해 주세요."),
+    "detached": ("원본 표와 연결을 끊은 값이에요", "표를 고쳐도 이 부품은 바뀌지 않아요."),
+    "mixed-sample": ("공개 자료와 가짜 예시 데이터가 함께 들어 있어요", "예시 데이터 부품을 실제 데이터에 연결하거나 빼 주세요."),
     "duplicate": ("부품 번호가 겹쳐요", "부품마다 다른 번호를 넣어 주세요."),
     "contract": ("부품 표시나 데이터 형식이 맞지 않아요", "부품 이름과 번호, 모양, 자리, 데이터를 확인해 주세요."),
     "external": ("다른 주소의 자료를 불러와요", "시안 안에 자료를 넣어 주세요."),
@@ -57,6 +64,7 @@ def finding(rule, node=None, *, hint="", detail="", warning=False):
     problem, fix = MESSAGES[rule]
     status = "확인해 보세요" if direct or warning else "고쳐야 함"
     return {"rule": rule, "level": status, "part": name, "slot": slot,
+            "part_id": node.id if node is not None else None,
             "message": f"{status} · {name} ({slot}{hint}) · "
                        + ("직접 고른 부품 · " if direct else "") + f"{problem}. {detail or fix}"}
 
@@ -181,14 +189,20 @@ def field_text(doc, field, part):
     return collect(field).strip() if field is not None else ""
 
 
-def label_checks(unit, fields):
+def label_checks(unit, fields, source=None, given=False):
     asof = " ".join(fields.get("asof", "").split())
     if unit != "단위 없음" and (not unit or not (
             fields["unit"].strip() if "unit" in fields else re.search(r"(?:^|[·\s])단위\s*:?\s*([^·\s:]+)", asof))):
         yield "unit"
-    if not TIME.search(asof):
+    if not TIME.search(asof) and not (source and re.search(r"\d{4}년", asof)):
         yield "asof"
-    if not re.search(r"가짜\s+데이터", asof):
+    if isinstance(source, dict) and source.get("url") and source.get("name"):
+        if "공개 자료" not in asof or str(source["name"]) not in asof:
+            yield "source"
+    elif given:
+        if not re.search(r"받은\s+자료", asof):
+            yield "fake"
+    elif not re.search(r"가짜\s+데이터", asof):
         yield "fake"
 
 def selector_match(node, selector):
@@ -204,7 +218,12 @@ def selector_match(node, selector):
 
 
 def static(source):
+    import inventory
+    import tables
     found = []
+    has_public = False
+    sample_nodes = []
+    shared = {}
     try:
         doc = Document(source)
     except DuplicatePart as error:
@@ -300,17 +319,54 @@ def static(source):
             name = next((v["name"] for v in alt["variants"] if v["id"] == alternative), alternative)
             add("warning", node, detail=f"{warn['why']} 대안은 ‘{name}’이에요.")
         try:
-            _, values = parts.data(doc, node)
+            full_fields, values = parts.data(doc, node)
             if parts.incompatibility(definition, definition, values):
                 add("contract", node)
         except (ValueError, TypeError, AttributeError):
             add("contract", node)
             continue
+        if isinstance(values, dict) and values.get("control") is not None:
+            try:
+                tables.validate_control(tables.load(doc), attrs["data-part"], attrs["data-variant"], values["control"])
+            except ValueError as err:
+                add("contract", node, detail=str(err))
         if definition["shape"] != "none":
             fields = {name: field_text(doc, item, node)
                       for name, item in doc.own_fields(node).items() if name in {"unit", "asof"}}
-            for rule in label_checks(str(values.get("unit") or "").strip(), fields):
-                add(rule, node)
+            is_given = bool(values.get("given") and not values.get("fake"))
+            if isinstance(values.get("source"), dict) and values.get("given"):
+                add("contract", node, detail="공개 자료 출처(source)와 받은 자료(given)는 함께 쓸 수 없어요.")
+            for rule in label_checks(str(values.get("unit") or "").strip(), fields, values.get("source"), given=is_given):
+                if rule == "fake" and is_given:
+                    add(rule, node, detail="값의 기준 줄에 ‘받은 자료’를 적어 주세요.")
+                else:
+                    add(rule, node)
+            mm = inventory.display_mismatch(definition, full_fields, values)
+            if mm:
+                add("mismatch", node,
+                    detail=f"표시 {mm['shown_value']}{mm['shown_unit']} ≠ 저장 {mm['stored_value']}{mm['stored_unit']}. 둘 중 맞는 기준으로 맞춰 주세요.")
+            if values.get("delta_basis") and field_text(doc, doc.own_fields(node).get("delta"), node):
+                add("stale", node)
+            if values.get("detached"):
+                add("detached", node, warning=True)
+            if values.get("item"):
+                key = values["item"], full_fields.get("title")
+                numbers = parts.payload(definition["shape"], values)
+                first, expected = shared.setdefault(key, (node, numbers))
+                if numbers != expected:
+                    add("shared", node, detail=f"‘{first.name}’({first.attrs['data-slot']})과 비교해 맞는 값으로 고쳐 주세요.")
+            if (isinstance(values.get("source"), dict) or is_given) and not values.get("fake"):
+                has_public = True
+            if bool(values.get("fake") or "가짜 데이터" in fields.get("asof", "")):
+                sample_nodes.append(node)
+    try:
+        for node in tables.issues(doc):
+            add("derived", node)
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError) as error:
+        add("contract", detail=str(error) if isinstance(error, ValueError) else "시안의 원본 표를 읽을 수 없어요.")
+    if has_public and sample_nodes:
+        for snode in sample_nodes:
+            add("mixed-sample", snode, warning=True)
     all_accents = canonical.union(*(used for _, used in accent_uses))
     if len(all_accents) > (len(canonical) or 1):
         for node, used in accent_uses:
@@ -348,7 +404,7 @@ def render_checks(source):
         if definition and definition["shape"] != "none":
             try:
                 _, values = parts.data(doc, node)
-                units[key] = str(values.get("unit") or "").strip()
+                units[key] = str(values.get("unit") or "").strip(), values.get("source"), bool(values.get("given") and not values.get("fake"))
             except (ValueError, TypeError, AttributeError):
                 continue
     output = {}
@@ -371,8 +427,8 @@ def render_checks(source):
                     page.emulate_media(color_scheme=theme, reduced_motion="reduce")
                     page.set_content(safe, wait_until="domcontentloaded", timeout=5000)
                     rendered, labels = page.evaluate(js)
-                    for part_id, unit in units.items():
-                        rendered.extend((rule, part_id) for rule in label_checks(unit, labels.get(part_id, {})))
+                    for part_id, (unit, origin, is_given) in units.items():
+                        rendered.extend((rule, part_id) for rule in label_checks(unit, labels.get(part_id, {}), origin, given=is_given))
                     for rule, part_id in rendered:
                         key = (rule, part_id)
                         output.setdefault(key, []).append(f"{width}px {label}")
@@ -393,7 +449,7 @@ def inspect(path, source=None):
     except ValueError:
         rendered, skipped = [], "부품 구조부터 고쳐야 브라우저로 볼 수 있어요."
     static_labels = {(item["rule"], item["part"], item["slot"]) for item in findings
-                     if item["rule"] in {"unit", "asof", "fake"}}
+                     if item["rule"] in {"unit", "asof", "fake", "source"}}
     return findings + [item for item in rendered
                        if (item["rule"], item["part"], item["slot"]) not in static_labels], skipped
 

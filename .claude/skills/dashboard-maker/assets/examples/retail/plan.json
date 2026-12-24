@@ -1,0 +1,429 @@
+{
+  "name": "온라인 소매 매출",
+  "purpose": "매출이 집중된 달과 시장은 어디인가요?",
+  "viewer": "영업 책임자",
+  "screen": "PC와 모바일",
+  "data": {
+    "main": {
+      "name": "판매액",
+      "unit": "만 GBP",
+      "shape": "single",
+      "sample": {
+        "value": 920.41
+      },
+      "asof": "2011년 1~11월",
+      "target": null,
+      "source": {
+        "name": "UCI · D. Chen",
+        "url": "https://doi.org/10.24432/C5BW33",
+        "license": "CC BY 4.0",
+        "method": "Online Retail의 2011년 1~11월 거래 중 취소 송장과 수량·단가가 0 이하인 행을 제외했습니다. 463,513개 행의 수량과 단가를 곱해 월별·시장별 합계를 만 파운드로 반올림했습니다. 주문은 고유 송장 수입니다."
+      }
+    },
+    "second": {
+      "name": "주문",
+      "unit": "건",
+      "shape": "single",
+      "sample": {
+        "value": 17582
+      },
+      "asof": "2011년 1~11월",
+      "target": null,
+      "source": {
+        "name": "UCI · D. Chen",
+        "url": "https://doi.org/10.24432/C5BW33",
+        "license": "CC BY 4.0",
+        "method": "Online Retail의 2011년 1~11월 거래 중 취소 송장과 수량·단가가 0 이하인 행을 제외했습니다. 463,513개 행의 수량과 단가를 곱해 월별·시장별 합계를 만 파운드로 반올림했습니다. 주문은 고유 송장 수입니다."
+      }
+    },
+    "feature": {
+      "name": "월별 판매액",
+      "unit": "만 GBP",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "1월",
+            "value": 69.14
+          },
+          {
+            "label": "2월",
+            "value": 52.36
+          },
+          {
+            "label": "3월",
+            "value": 71.76
+          },
+          {
+            "label": "4월",
+            "value": 53.78
+          },
+          {
+            "label": "5월",
+            "value": 77.05
+          },
+          {
+            "label": "6월",
+            "value": 76.17
+          },
+          {
+            "label": "7월",
+            "value": 71.92
+          },
+          {
+            "label": "8월",
+            "value": 75.91
+          },
+          {
+            "label": "9월",
+            "value": 105.86
+          },
+          {
+            "label": "10월",
+            "value": 115.5
+          },
+          {
+            "label": "11월",
+            "value": 150.95
+          }
+        ]
+      },
+      "asof": "2011년 1~11월",
+      "target": null,
+      "source": {
+        "name": "UCI · D. Chen",
+        "url": "https://doi.org/10.24432/C5BW33",
+        "license": "CC BY 4.0",
+        "method": "Online Retail의 2011년 1~11월 거래 중 취소 송장과 수량·단가가 0 이하인 행을 제외했습니다. 463,513개 행의 수량과 단가를 곱해 월별·시장별 합계를 만 파운드로 반올림했습니다. 주문은 고유 송장 수입니다."
+      }
+    },
+    "comparison": {
+      "name": "판매액 상위 5개 시장",
+      "unit": "만 GBP",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "영국",
+            "value": 768.43
+          },
+          {
+            "label": "아일랜드",
+            "value": 26.61
+          },
+          {
+            "label": "네덜란드",
+            "value": 26.49
+          },
+          {
+            "label": "독일",
+            "value": 20.56
+          },
+          {
+            "label": "프랑스",
+            "value": 19.28
+          }
+        ]
+      },
+      "asof": "2011년 1~11월",
+      "target": null,
+      "source": {
+        "name": "UCI · D. Chen",
+        "url": "https://doi.org/10.24432/C5BW33",
+        "license": "CC BY 4.0",
+        "method": "Online Retail의 2011년 1~11월 거래 중 취소 송장과 수량·단가가 0 이하인 행을 제외했습니다. 463,513개 행의 수량과 단가를 곱해 월별·시장별 합계를 만 파운드로 반올림했습니다. 주문은 고유 송장 수입니다."
+      }
+    },
+    "extra": {
+      "name": "영국 외 상위 4개 시장",
+      "unit": "만 GBP",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "아일랜드",
+            "value": 26.61
+          },
+          {
+            "label": "네덜란드",
+            "value": 26.49
+          },
+          {
+            "label": "독일",
+            "value": 20.56
+          },
+          {
+            "label": "프랑스",
+            "value": 19.28
+          }
+        ]
+      },
+      "asof": "2011년 1~11월",
+      "target": null,
+      "source": {
+        "name": "UCI · D. Chen",
+        "url": "https://doi.org/10.24432/C5BW33",
+        "license": "CC BY 4.0",
+        "method": "Online Retail의 2011년 1~11월 거래 중 취소 송장과 수량·단가가 0 이하인 행을 제외했습니다. 463,513개 행의 수량과 단가를 곱해 월별·시장별 합계를 만 파운드로 반올림했습니다. 주문은 고유 송장 수입니다."
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "핵심 지표",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "판매액부터 확인합니다.",
+      "good": "판매액 요약",
+      "tradeoff": "세부 항목은 아래에서 확인합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "온라인 소매 매출"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "판매액 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "inline",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "주문 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "월별 판매액 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "판매액 상위 5개 시장 · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "table",
+          "variant": "plain",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "영국 외 상위 4개 시장 · 이름을 읽고 같은 줄 오른쪽에서 값을 찾을 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "변화 추적",
+      "layout": "wall",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "월별 판매액부터 확인합니다.",
+      "good": "월별 판매액 확인",
+      "tradeoff": "수치 대조에는 표가 더 편리합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "온라인 소매 매출"
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "월별 판매액 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "bar-rank",
+          "variant": "rank-dot",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "영국 외 상위 4개 시장 · 항목이 많을 때 끝점으로 값의 위치를 읽어요."
+        },
+        {
+          "id": "comparison",
+          "kind": "rank-list",
+          "variant": "rank-reading",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "comparison",
+          "reason": "판매액 상위 5개 시장 · 앞선 항목의 값을 빠르게 비교할 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "main",
+          "reason": "판매액 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "second",
+          "reason": "주문 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "항목 비교",
+      "layout": "table",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "판매액 상위 5개 시장부터 확인합니다.",
+      "good": "판매액 상위 5개 시장 대조",
+      "tradeoff": "전체 추이는 아래로 내려가야 보입니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "온라인 소매 매출"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "판매액 상위 5개 시장 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "main",
+          "reason": "판매액 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "second",
+          "reason": "주문 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "rank-list",
+          "variant": "rank-number",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "영국 외 상위 4개 시장 · 몇 위인지 번호부터 읽을 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "feature",
+          "reason": "월별 판매액 · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "매출이 집중된 달과 시장은 어디인가요?",
+    "character": "간결하고 차분한 보고 화면",
+    "world": "온라인 소매 매출",
+    "moments": "판매액 · 월별 판매액",
+    "signature": "같은 단위의 값은 같은 축에 정렬"
+  }
+}

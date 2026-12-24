@@ -1,0 +1,441 @@
+{
+  "name": "아이오와 전력 생산",
+  "purpose": "발전원 구성이 어떻게 변했나요?",
+  "viewer": "에너지 분석가",
+  "screen": "PC와 모바일",
+  "data": {
+    "main": {
+      "name": "2017년 순발전량",
+      "unit": "GWh",
+      "shape": "single",
+      "sample": {
+        "value": 56476
+      },
+      "asof": "2006~2017년",
+      "target": null,
+      "source": {
+        "name": "미국 EIA",
+        "url": "https://vega.github.io/vega-datasets/datasets/iowa_electricity/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 EIA 연간 순발전량의 천 MWh를 GWh로 표시했습니다. 발전원 합계와 재생 에너지 비중을 계산했습니다."
+      }
+    },
+    "second": {
+      "name": "재생 에너지 비중",
+      "unit": "%",
+      "shape": "single",
+      "sample": {
+        "value": 38.8
+      },
+      "asof": "2006~2017년",
+      "target": null,
+      "source": {
+        "name": "미국 EIA",
+        "url": "https://vega.github.io/vega-datasets/datasets/iowa_electricity/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 EIA 연간 순발전량의 천 MWh를 GWh로 표시했습니다. 발전원 합계와 재생 에너지 비중을 계산했습니다."
+      }
+    },
+    "feature": {
+      "name": "연간 재생 에너지 발전량",
+      "unit": "GWh",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "2006",
+            "value": 3364
+          },
+          {
+            "label": "2007",
+            "value": 3870
+          },
+          {
+            "label": "2008",
+            "value": 5070
+          },
+          {
+            "label": "2009",
+            "value": 8560
+          },
+          {
+            "label": "2010",
+            "value": 10308
+          },
+          {
+            "label": "2011",
+            "value": 11795
+          },
+          {
+            "label": "2012",
+            "value": 14949
+          },
+          {
+            "label": "2013",
+            "value": 16476
+          },
+          {
+            "label": "2014",
+            "value": 17452
+          },
+          {
+            "label": "2015",
+            "value": 19091
+          },
+          {
+            "label": "2016",
+            "value": 21241
+          },
+          {
+            "label": "2017",
+            "value": 21933
+          }
+        ]
+      },
+      "asof": "2006~2017년",
+      "target": null,
+      "source": {
+        "name": "미국 EIA",
+        "url": "https://vega.github.io/vega-datasets/datasets/iowa_electricity/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 EIA 연간 순발전량의 천 MWh를 GWh로 표시했습니다. 발전원 합계와 재생 에너지 비중을 계산했습니다."
+      }
+    },
+    "comparison": {
+      "name": "2017년 발전원별 생산량",
+      "unit": "GWh",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "화석 연료",
+            "value": 29329
+          },
+          {
+            "label": "원자력",
+            "value": 5214
+          },
+          {
+            "label": "재생 에너지",
+            "value": 21933
+          }
+        ]
+      },
+      "asof": "2006~2017년",
+      "target": null,
+      "source": {
+        "name": "미국 EIA",
+        "url": "https://vega.github.io/vega-datasets/datasets/iowa_electricity/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 EIA 연간 순발전량의 천 MWh를 GWh로 표시했습니다. 발전원 합계와 재생 에너지 비중을 계산했습니다."
+      }
+    },
+    "extra": {
+      "name": "발전원 구성 변화",
+      "unit": "GWh",
+      "shape": "rows",
+      "sample": {
+        "rows": [
+          {
+            "label": "2006",
+            "segments": {
+              "화석 연료": 37014,
+              "원자력": 5095,
+              "재생 에너지": 3364
+            }
+          },
+          {
+            "label": "2010",
+            "segments": {
+              "화석 연료": 42750,
+              "원자력": 4451,
+              "재생 에너지": 10308
+            }
+          },
+          {
+            "label": "2014",
+            "segments": {
+              "화석 연료": 35250,
+              "원자력": 4152,
+              "재생 에너지": 17452
+            }
+          },
+          {
+            "label": "2017",
+            "segments": {
+              "화석 연료": 29329,
+              "원자력": 5214,
+              "재생 에너지": 21933
+            }
+          }
+        ]
+      },
+      "asof": "2006~2017년",
+      "target": null,
+      "source": {
+        "name": "미국 EIA",
+        "url": "https://vega.github.io/vega-datasets/datasets/iowa_electricity/",
+        "license": "미국 정부 공개 자료",
+        "method": "미국 EIA 연간 순발전량의 천 MWh를 GWh로 표시했습니다. 발전원 합계와 재생 에너지 비중을 계산했습니다."
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "핵심 지표",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "2017년 순발전량부터 확인합니다.",
+      "good": "2017년 순발전량 요약",
+      "tradeoff": "세부 항목은 아래에서 확인합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "아이오와 전력 생산"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "2017년 순발전량 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "inline",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "재생 에너지 비중 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "연간 재생 에너지 발전량 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "2017년 발전원별 생산량 · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "stacked-bar",
+          "variant": "stack-total",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "발전원 구성 변화 · 항목별 전체 크기와 구성을 함께 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "변화 추적",
+      "layout": "focus",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "연간 재생 에너지 발전량부터 확인합니다.",
+      "good": "연간 재생 에너지 발전량 확인",
+      "tradeoff": "수치 대조에는 표가 더 편리합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "아이오와 전력 생산"
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "연간 재생 에너지 발전량 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "2017년 순발전량 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "rank-list",
+          "variant": "rank-reading",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "comparison",
+          "reason": "2017년 발전원별 생산량 · 앞선 항목의 값을 빠르게 비교할 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "재생 에너지 비중 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "stacked-bar",
+          "variant": "stack-total",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "발전원 구성 변화 · 항목별 전체 크기와 구성을 함께 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "항목 비교",
+      "layout": "issues",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "2017년 발전원별 생산량부터 확인합니다.",
+      "good": "2017년 발전원별 생산량 대조",
+      "tradeoff": "전체 추이는 아래로 내려가야 보입니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "아이오와 전력 생산"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "2017년 발전원별 생산량 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "2017년 순발전량 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "stacked-bar",
+          "variant": "stack-total",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "발전원 구성 변화 · 항목별 전체 크기와 구성을 함께 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "재생 에너지 비중 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "feature",
+          "reason": "연간 재생 에너지 발전량 · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "발전원 구성이 어떻게 변했나요?",
+    "character": "간결하고 차분한 보고 화면",
+    "world": "아이오와 전력 생산",
+    "moments": "2017년 순발전량 · 연간 재생 에너지 발전량",
+    "signature": "같은 단위의 값은 같은 축에 정렬"
+  }
+}

@@ -1,0 +1,453 @@
+{
+  "name": "공유 자전거 수요",
+  "purpose": "어느 달과 요일에 대여 수요가 높았나요?",
+  "viewer": "배차 담당자",
+  "screen": "PC와 모바일",
+  "data": {
+    "main": {
+      "name": "연간 대여",
+      "unit": "건",
+      "shape": "single",
+      "sample": {
+        "value": 2049576
+      },
+      "asof": "2012년",
+      "target": null,
+      "source": {
+        "name": "UCI · H. Fanaee-T",
+        "url": "https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset",
+        "license": "CC BY 4.0",
+        "method": "Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다."
+      }
+    },
+    "second": {
+      "name": "하루 평균",
+      "unit": "건",
+      "shape": "single",
+      "sample": {
+        "value": 5600
+      },
+      "asof": "2012년",
+      "target": null,
+      "source": {
+        "name": "UCI · H. Fanaee-T",
+        "url": "https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset",
+        "license": "CC BY 4.0",
+        "method": "Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다."
+      }
+    },
+    "feature": {
+      "name": "월별 대여 건수",
+      "unit": "건",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "1월",
+            "value": 96744
+          },
+          {
+            "label": "2월",
+            "value": 103137
+          },
+          {
+            "label": "3월",
+            "value": 164875
+          },
+          {
+            "label": "4월",
+            "value": 174224
+          },
+          {
+            "label": "5월",
+            "value": 195865
+          },
+          {
+            "label": "6월",
+            "value": 202830
+          },
+          {
+            "label": "7월",
+            "value": 203607
+          },
+          {
+            "label": "8월",
+            "value": 214503
+          },
+          {
+            "label": "9월",
+            "value": 218573
+          },
+          {
+            "label": "10월",
+            "value": 198841
+          },
+          {
+            "label": "11월",
+            "value": 152664
+          },
+          {
+            "label": "12월",
+            "value": 123713
+          }
+        ]
+      },
+      "asof": "2012년",
+      "target": null,
+      "source": {
+        "name": "UCI · H. Fanaee-T",
+        "url": "https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset",
+        "license": "CC BY 4.0",
+        "method": "Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다."
+      }
+    },
+    "comparison": {
+      "name": "요일별 하루 평균",
+      "unit": "건",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "일",
+            "value": 5037
+          },
+          {
+            "label": "월",
+            "value": 5194
+          },
+          {
+            "label": "화",
+            "value": 5553
+          },
+          {
+            "label": "수",
+            "value": 5844
+          },
+          {
+            "label": "목",
+            "value": 5978
+          },
+          {
+            "label": "금",
+            "value": 5880
+          },
+          {
+            "label": "토",
+            "value": 5732
+          }
+        ]
+      },
+      "asof": "2012년",
+      "target": null,
+      "source": {
+        "name": "UCI · H. Fanaee-T",
+        "url": "https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset",
+        "license": "CC BY 4.0",
+        "method": "Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다."
+      }
+    },
+    "extra": {
+      "name": "회원별 분기 대여량",
+      "unit": "건",
+      "shape": "rows",
+      "sample": {
+        "rows": [
+          {
+            "label": "1분기",
+            "segments": {
+              "회원": 315448,
+              "비회원": 49308
+            }
+          },
+          {
+            "label": "2분기",
+            "segments": {
+              "회원": 446934,
+              "비회원": 125985
+            }
+          },
+          {
+            "label": "3분기",
+            "segments": {
+              "회원": 508003,
+              "비회원": 128680
+            }
+          },
+          {
+            "label": "4분기",
+            "segments": {
+              "회원": 406426,
+              "비회원": 68792
+            }
+          }
+        ]
+      },
+      "asof": "2012년",
+      "target": null,
+      "source": {
+        "name": "UCI · H. Fanaee-T",
+        "url": "https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset",
+        "license": "CC BY 4.0",
+        "method": "Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다."
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "핵심 지표",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "연간 대여부터 확인합니다.",
+      "good": "연간 대여 요약",
+      "tradeoff": "세부 항목은 아래에서 확인합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "공유 자전거 수요"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "연간 대여 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "inline",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "하루 평균 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "월별 대여 건수 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "요일별 하루 평균 · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "stacked-bar",
+          "variant": "stack-total",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "회원별 분기 대여량 · 항목별 전체 크기와 구성을 함께 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "변화 추적",
+      "layout": "focus",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "월별 대여 건수부터 확인합니다.",
+      "good": "월별 대여 건수 확인",
+      "tradeoff": "수치 대조에는 표가 더 편리합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "공유 자전거 수요"
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "월별 대여 건수 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "연간 대여 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "rank-list",
+          "variant": "rank-reading",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "comparison",
+          "reason": "요일별 하루 평균 · 앞선 항목의 값을 빠르게 비교할 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "하루 평균 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "stacked-bar",
+          "variant": "stack-total",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "회원별 분기 대여량 · 항목별 전체 크기와 구성을 함께 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "항목 비교",
+      "layout": "issues",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "요일별 하루 평균부터 확인합니다.",
+      "good": "요일별 하루 평균 대조",
+      "tradeoff": "전체 추이는 아래로 내려가야 보입니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "공유 자전거 수요"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "요일별 하루 평균 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "연간 대여 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "stacked-bar",
+          "variant": "stack-total",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "회원별 분기 대여량 · 항목별 전체 크기와 구성을 함께 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "하루 평균 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "feature",
+          "reason": "월별 대여 건수 · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "어느 달과 요일에 대여 수요가 높았나요?",
+    "character": "간결하고 차분한 보고 화면",
+    "world": "공유 자전거 수요",
+    "moments": "연간 대여 · 월별 대여 건수",
+    "signature": "같은 단위의 값은 같은 축에 정렬"
+  }
+}

@@ -4,6 +4,7 @@ import re
 from html import escape
 
 import parts
+import tables
 from htmldoc import Document, digest, read, with_attrs
 
 LAYOUTS = {
@@ -22,6 +23,12 @@ MOODS = {
              ("201e1b", "292622", "f2ebe0", "c0b4a6", "51463b", "f2ad79", "302016"), 8),
     "ink": (("f1f2f7", "ffffff", "232735", "555e72", "d9dde8", "384f9b", "ffffff"),
             ("191c26", "232835", "eaeef9", "b5bed4", "424a62", "a7bafa", "202641"), 16),
+    "forest": (("f2f5f2", "ffffff", "1b2920", "4c6253", "d4dfd6", "156b43", "ffffff"),
+               ("161d18", "202a23", "e7efe9", "a4b8aa", "3b4a40", "6ee0a8", "11281d"), 10),
+    "slate": (("f2f4f7", "ffffff", "1c2530", "4f5f70", "d5dce5", "25538a", "ffffff"),
+              ("161b22", "212832", "e8eef5", "a7b5c6", "3c4857", "89bdf8", "132338"), 8),
+    "plum": (("f5f2f7", "ffffff", "281e30", "5e506b", "dfd7e6", "6d3b8e", "ffffff"),
+             ("1b1721", "26202e", "efeaf4", "b7a9c4", "463c52", "d2a6f5", "241433"), 12),
 }
 DENSITIES = {"compact": (12, 16), "standard": (16, 20), "airy": (20, 24)}
 ROLES = ("bg", "surface", "ink", "muted", "border", "accent", "accent-ink")
@@ -75,12 +82,19 @@ def layout_difference(first, second):
 
 
 def validate(plan):
+    plan = tables.fill(plan)
     text_fields(plan, ("name", "purpose", "viewer", "screen"))
     text_fields(plan.get("direction"), DIRECTION)
     data = plan.get("data")
     require(isinstance(data, dict) and data, "공통으로 쓸 데이터 항목을 적어 주세요.")
     for item in data.values():
         text_fields(item, ("name", "unit", "shape", "asof"))
+        if "source" in item:
+            require(not item.get("given"), "공개 자료 출처(source)와 받은 자료(given)는 함께 쓸 수 없어요.")
+            text_fields(item["source"], ("name", "url", "license", "method"))
+            require(item["source"]["url"].startswith("https://"), "공개 자료의 출처 주소를 적어 주세요.")
+        if "given" in item:
+            require(isinstance(item["given"], bool), "given 값은 참/거짓으로 적어 주세요.")
         require(isinstance(item.get("sample"), dict) and item["sample"], "데이터 예시를 적어 주세요.")
         shape = item["shape"]
         field = "value" if shape == "single" else shape
@@ -115,6 +129,9 @@ def validate(plan):
             require((item_id is None and kind["shape"] == "none") or
                     (item_id is not None and data[item_id]["shape"] == kind["shape"]),
                     f"{kind['name']}에 맞는 데이터 형식을 골라 주세요.")
+            if part.get("control") is not None:
+                require(item_id is None, "필터 부품에는 데이터 항목 대신 control만 적어 주세요.")
+                tables.validate_control(plan, part["kind"], part["variant"], part["control"])
             if item_id is not None:
                 used.add(item_id)
                 issue = parts.incompatibility(kind, kind, values_for(item_id, data[item_id]))
@@ -130,11 +147,17 @@ def validate(plan):
 def values_for(key, item):
     values = {**item["sample"], "unit": item["unit"], "item": key, "label": item["name"],
               "shape": item["shape"], "asof": item["asof"], "fake": True}
+    if item.get("source"):
+        values.update(fake=False, source=item["source"])
+    elif item.get("given"):
+        values.update(fake=False, given=True)
     if item.get("target") is not None:
         values["target"] = item["target"]
     if item.get("limits") is not None:
         values["limits"] = item["limits"]
         values.update({k: v for k, v in item["limits"].items() if k in {"lower", "upper"}})
+    if item.get("excluded"):
+        values["excluded"] = item["excluded"]
     return values
 
 
@@ -188,19 +211,20 @@ def metadata(doc):
     return json.loads(doc.source[node.body:node.close]) if node else {}
 
 
-def page(meta, fragments):
+def page(meta, fragments, data=None):
     title = escape(meta["name"])
     return (f'<!doctype html>\n<html lang="ko"><head><meta charset="utf-8">\n'
             '<meta name="viewport" content="width=device-width,initial-scale=1">\n'
             f'<title>{title}</title>\n<style id="dm-parts-css">\n' + read(parts.ASSETS / "parts.css")
             + '\n</style>\n<style>\n' + css(meta["design"]) + '</style>\n'
             + '<script id="dm-project" type="application/json">' + encoded(meta)
+            + ("</script>\n" '<script id="dm-data" type="application/json">' + tables.encode(data) if data else "")
             + f'</script>\n</head>\n<body><main data-columns="{LAYOUTS[meta["design"]["layout"]][0]}">\n' + "\n".join(fragments) + '\n</main></body></html>\n')
 
 
 def render_part(part, *, children=()):
     fragment = parts.render(part["kind"], part["variant"], part_id=part["id"], name=part["name"],
-                            slot=part["slot"], style=part["style"], fields=part["fields"], values=part["values"])
+                            slot=part["slot"], style=part["style"], fields=part["fields"], values=part.get("values", {}))
     node = Document(fragment).parts[part["id"]]
     if part.get("override"):
         fragment = with_attrs(fragment[:node.body], {"data-user-choice": "true"}) + fragment[node.body:]
@@ -209,21 +233,38 @@ def render_part(part, *, children=()):
 
 
 def draft_page(plan, draft):
-    library = parts.catalog()
+    plan = tables.fill(plan)
+    library, data = parts.catalog(), tables.embedded(plan)
     baseline, fragments = {}, []
     for part in draft["parts"]:
         kind = library[part["kind"]]
         key = part.get("data")
-        values = values_for(key, plan["data"][key]) if key else {}
+        values = values_for(key, plan["data"][key]) if key else (
+            tables.control_values(data, part["control"]) if part.get("control") else {}
+        )
         fields = dict(part.get("fields", {}))
         fields.setdefault("title", values.get("label", plan["name"] if kind["kind"] == "header" else kind["name"]))
-        if values:
-            fields["asof"] = f"가짜 데이터 · 단위 {values['unit']} · 기준 {values['asof']}"
+        if key:
+            if not values["fake"] and values.get("source"):
+                origin = "공개 자료 · " + values["source"]["name"]
+            elif not values["fake"] and values.get("given"):
+                origin = "받은 자료"
+            else:
+                origin = "가짜 데이터"
+            fields["asof"] = f"{origin} · 단위 {values['unit']} · 기준 {values['asof']}"
+            fields["asof"] = tables.note_excluded(fields["asof"], values.get("excluded"))
+            text = tables.comparison(data, data["items"][key], values["unit"]) if data and key in data["items"] else None
+            if text is not None:
+                fields["delta"] = text
             if kind["kind"] == "kpi":
                 fields.setdefault("delta", f"목표 {values['target']}{values['unit']}" if "target" in values else "")
         if kind["kind"] == "header":
             asof = ", ".join(dict.fromkeys(item["asof"] for item in plan["data"].values()))
-            fields["asof"] = f"가짜 데이터 · 단위 항목별 표시 · 기준 {asof}"
+            origins = dict.fromkeys(
+                "공개 자료" if item.get("source") else ("받은 자료" if item.get("given") else "가짜 데이터")
+                for item in plan["data"].values()
+            )
+            fields["asof"] = f"{' / '.join(origins)} · 단위 항목별 표시 · 기준 {asof}"
         w, h = part["size"]["columns"], part["size"]["rows"]
         style = f"grid-column: span {w}; grid-row: span {h}"
         fragment = render_part({**part, "name": kind["name"] + (f" · {fields['title']}" if values else ""),
@@ -233,5 +274,5 @@ def draft_page(plan, draft):
     meta = {key: plan[key] for key in ("name", "purpose", "viewer", "screen", "direction")}
     meta["design"] = {key: draft[key] for key in ("name", "layout", "mood", "density")}
     meta["baseline"] = baseline
-    return page(meta, fragments)
+    return page(meta, fragments, data)
 

@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 import drafts
 import editor
-from htmldoc import atomic, digest, read
+from htmldoc import Document, atomic, digest, read
 
 ROOT = "대시보드 시안"
 STATE = ".dashboard-maker/project.json"
@@ -175,13 +175,69 @@ def confirm(folder, info, force):
     print(folder / "설계서.json")
 
 
+def refresh(folder, info, args):
+    import json
+    import tables
+    if not info.get("chosen") or not child(folder, CHOSEN).is_file():
+        raise ValueError("아직 고른 시안이 없어요. 계획.json의 표를 바꾼 뒤 build를 실행해 주세요.")
+    chosen = child(folder, CHOSEN)
+    source = read(chosen)
+    doc = Document(source)
+    data = tables.load(doc)
+    if not data:
+        raise ValueError("이 시안에는 원본 표가 없어요.")
+    table_keys = list(data["tables"].keys())
+    file_texts = {}
+    for spec_item in args.files:
+        if "=" in spec_item:
+            t_key, file_str = spec_item.split("=", 1)
+            t_key = t_key.strip()
+            file_path = Path(file_str)
+        else:
+            if len(table_keys) != 1:
+                raise ValueError(f"표가 여러 개예요. ‘표이름=파일’ 형식으로 적어 주세요. 가능한 이름: {', '.join(table_keys)}")
+            t_key = table_keys[0]
+            file_path = Path(spec_item)
+        if not file_path.is_file():
+            raise ValueError(f"파일을 찾을 수 없어요: {file_path}")
+        file_texts[t_key] = tables.decode(file_path.read_bytes())
+
+    if not args.apply:
+        _, preview = tables.refresh_draft(
+            source, file_texts, asof=args.asof, given=args.given,
+            same_source=args.same_source, force=args.force,
+            apply_changes=False, by=args.by, sums=args.sum,
+        )
+        print(json.dumps(preview, ensure_ascii=False, indent=2) if args.json else tables.format_refresh_preview(preview, applied=False))
+        return
+
+    payload = {
+        "files": file_texts,
+        "asof": args.asof,
+        "given": args.given,
+        "same_source": args.same_source,
+        "force": args.force,
+        "apply": True,
+        "by": args.by,
+        "sums": args.sum,
+    }
+    running = editor.existing(editor.state_dir(chosen) / "lock.json")
+    if running:
+        version = editor.call(running, "state", {}, 10)["version"]
+        result = editor.call(running, "refresh", {"version": version, **payload}, 30)
+    else:
+        session = editor.Editor(chosen)
+        result = session.api("refresh", {"version": digest(session.source), **payload})
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else tables.format_refresh_preview(result, applied=True))
+
+
 def main(argv=None, *, cwd=None):
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="대시보드 시안 프로젝트")
     commands = parser.add_subparsers(dest="action", required=True)
     commands.add_parser("new").add_argument("name")
-    for action in ("build", "compare", "choose", "status", "edit", "confirm"):
+    for action in ("build", "compare", "choose", "status", "edit", "confirm", "refresh"):
         cmd = commands.add_parser(action)
         cmd.add_argument("--project", metavar="이름")
         if action == "build":
@@ -195,6 +251,16 @@ def main(argv=None, *, cwd=None):
             cmd.add_argument("--no-browser", action="store_true")
         elif action == "confirm":
             cmd.add_argument("--force", action="store_true")
+        elif action == "refresh":
+            cmd.add_argument("files", nargs="+", help="CSV 파일 또는 표이름=파일")
+            cmd.add_argument("--asof", required=True, help="새 자료의 기준 시점")
+            cmd.add_argument("--apply", action="store_true", help="미리보기 대신 실제로 적용해요.")
+            cmd.add_argument("--given", action="store_true", help="사용자가 건넨 받은 자료로 표시해요.")
+            cmd.add_argument("--same-source", action="store_true", help="공개 자료와 같은 출처임을 확인해요.")
+            cmd.add_argument("--force", action="store_true", help="새 자료에 없는 조건 값을 확인하고 적용해요.")
+            cmd.add_argument("--by", nargs="+", default=[], help="묶을 열")
+            cmd.add_argument("--sum", nargs="+", default=[], help="더할 숫자 열")
+            cmd.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
     try:
         root = child((cwd or Path.cwd()).resolve(), ROOT)
@@ -247,6 +313,8 @@ def main(argv=None, *, cwd=None):
             with editor.file_lock(child(folder, ".dashboard-maker/project.lock")):
                 save(folder, state(folder))
             editor.main(["open", str(child(folder, name)), "--daemon"] + (["--no-browser"] if args.no_browser else []))
+        elif args.action == "refresh":
+            refresh(folder, info, args)
         else:
             with editor.file_lock(child(folder, ".dashboard-maker/project.lock")):
                 confirm(folder, state(folder), args.force)

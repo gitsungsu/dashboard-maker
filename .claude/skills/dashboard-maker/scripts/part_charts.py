@@ -3,7 +3,8 @@ import math
 from html import escape
 from statistics import quantiles
 
-LIMIT = 12
+TREND_LIMIT = 366
+DOT_LIMIT = 24
 EMPTY = '<p class="dm-empty">표시할 값이 없어요.</p>'
 
 
@@ -19,9 +20,25 @@ def number(value):
 def fmt(value):
     if value is None:
         return "값 없음"
-    if abs(value) >= 1e6 or 0 < abs(value) < .001:
+    if abs(value) >= 1e15 or 0 < abs(value) < .001:
         return f"{value:.2e}"
     return f"{value:,.4f}".rstrip("0").rstrip(".")
+
+
+def fmt_tick(value):
+    if value is None:
+        return "값 없음"
+    if 1e12 <= abs(value) < 1e15:
+        short = round(value / 1e12, 1)
+        if short == 0:
+            short = 0.0
+        return f"{short:,.1f}".rstrip("0").rstrip(".") + "조"
+    if 1e9 <= abs(value) < 1e12:
+        short = round(value / 1e8, 1)
+        if short == 0:
+            short = 0.0
+        return f"{short:,.1f}".rstrip("0").rstrip(".") + "억"
+    return fmt(value)
 
 
 def items(values, key):
@@ -41,6 +58,10 @@ def unit(values):
 
 def omission(size, shown):
     return f'<p class="dm-meta">{shown}개 표시 · 나머지 {size - shown}개 생략</p>' if size > shown else ""
+
+
+def latest_note(size, shown):
+    return f'<p class="dm-meta">최근 {shown}개 표시 · 이전 {size - shown}개 생략</p>' if size > shown else ""
 
 
 def missing_values(count):
@@ -98,7 +119,7 @@ def axis(position, marks):
         if all(abs(position(v) - position(other)) >= 18 for other in accepted):
             accepted.append(v)
     return "".join(line(78, position(v), 348, position(v)) +
-                   tick(72, position(v) + 4, fmt(v)) for v in accepted)
+                   tick(72, position(v) + 4, fmt_tick(v)) for v in accepted)
 
 
 def coordinates(points):
@@ -192,10 +213,10 @@ def stacked_totals(data):
 
 def trend(values, mode):
     full = series(values)
-    shown = full[:LIMIT]
+    shown = full[-TREND_LIMIT:]
     data = [v for _, v in shown if v is not None]
     if not data:
-        return EMPTY + omission(len(full), len(shown))
+        return EMPTY + latest_note(len(full), len(shown))
     limits = control_limits([v for _, v in full]) if mode.startswith("spc") else ()
     known_limits = [v for v in limits if v is not None]
     y, marks = scale(data + known_limits, 128, 16, zero=mode in {"bar", "area"})
@@ -220,14 +241,16 @@ def trend(values, mode):
                 body += f'<polygon class="dm-area" points="{coordinates(polygon)}"/>'
             if mode != "spc-points" and len(group) > 1:
                 body += path(group)
-            body += "".join(dot(x, h) for x, h in group)
+            # Dense lines read without dots, but a lone observation has no line to show it.
+            if mode == "spc-points" or len(shown) <= DOT_LIMIT or len(group) == 1:
+                body += "".join(dot(x, h) for x, h in group)
     caption = extent(shown, unit(values))
     if limits:
         caption += '<p class="dm-meta">' + " · ".join(
             f"{label} {fmt(v)}" for label, v in zip(("상한 UCL", "중심 CL", "하한 LCL"), limits)) + "</p>"
     return (svg(body, f"{len(shown)}개 구간에서 값 {len(data)}개를 표시한 그래프, "
                 f"최소 {fmt(min(data))}, 최대 {fmt(max(data))}, 단위 {unit(values)}")
-            + caption + omission(len(full), len(shown)))
+            + caption + latest_note(len(full), len(shown)))
 
 
 def horizontal(values, mode):
@@ -350,7 +373,7 @@ def scatter(values, mode):
     body = axis(y, yt)
     # Only label endpoints to leave room for scientific notation.
     for v, anchor in ((xt[0], "start"), (xt[-1], "end")):
-        body += tick(x(v), 142, fmt(v), anchor)
+        body += tick(x(v), 142, fmt_tick(v), anchor)
     if mode == "scatter-quadrants":
         body += line(x(quartiles(xs)[1]), 16, x(quartiles(xs)[1]), 120, "dm-limit")
         body += line(78, y(quartiles(ys)[1]), 348, y(quartiles(ys)[1]), "dm-limit")

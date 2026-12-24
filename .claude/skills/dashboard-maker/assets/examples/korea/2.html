@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한국과 세계의 기대수명</title>
+<style id="dm-parts-css">
+
+:root { color-scheme: light dark; --dm-bg: light-dark(#f1f4f6,#171c21); --dm-surface: light-dark(#fff,#22292f); --dm-ink: light-dark(#1c2930,#e7edf0); --dm-muted: light-dark(#526872,#aab9c0); --dm-border: light-dark(#d6e0e5,#3d4a53); --dm-accent: light-dark(#12766c,#6ddbc8); }
+.dm-part { box-sizing: border-box; min-width: 0; margin: 0; padding: 20px; border: 1px solid var(--dm-border); border-radius: 12px; background: var(--dm-surface); color: var(--dm-ink); font-family: "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-part h1,.dm-part h2,.dm-part p { margin: 0; }
+.dm-part h1 { font-size: 1.75em; letter-spacing: -.04em; }
+.dm-part h2 { font-size: 1em; }
+.dm-part .dm-meta { margin-top: 8px; color: var(--dm-muted); font-size: .8em; }
+.dm-part .dm-value { margin: 8px 0; font-size: 2em; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.dm-value small { margin-left: 4px; font-size: .5em; }
+.dm-delta { color: var(--dm-accent); font-size: .9em; }
+.dm-inline .dm-value { display: inline-block; margin-right: 12px; }
+.dm-chart { display: block; width: 100%; margin-top: 12px; }
+.dm-spark .dm-chart { max-height: 44px; }
+.dm-axis { stroke: var(--dm-border); }
+.dm-line { fill: none; stroke: var(--dm-accent); stroke-width: 2.5px; stroke-linejoin: round; }
+.dm-fill,.dm-area { fill: var(--dm-accent); }
+.dm-area { opacity: .18; }
+.dm-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .88em; }
+.dm-table th,.dm-table td { padding: 8px 4px; border-bottom: 1px solid var(--dm-border); text-align: left; }
+.dm-table th[scope="col"]:last-child,.dm-table td { text-align: right; }
+.dm-striped tbody tr:nth-child(odd) { background: var(--dm-bg); }
+.dm-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.dm-list li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--dm-border); }
+.dm-comfort li { margin: 4px 0; padding: 8px; background: var(--dm-bg); border-radius: 4px; border: 0; }
+.dm-header-rule { border-left: 4px solid var(--dm-accent); }
+.dm-empty { margin-top: 12px !important; color: var(--dm-muted); }
+
+:root {
+  --dm-neutral: light-dark(#d4e0e3,#42535d);
+  --dm-neutral-deep: light-dark(#627680,#9aabb4);
+  --dm-accent-ink: light-dark(#fff,#16252a);
+}
+.dm-part { font-variant-numeric: tabular-nums; }
+.dm-part .dm-tag,.dm-part [aria-current=page] { color: var(--dm-ink); }
+.dm-part input,.dm-part select,.dm-part button { max-inline-size: 100%; }
+.dm-control { box-sizing: border-box; border: 1px solid var(--dm-border); padding: 4px 8px; border-radius: 8px; background: var(--dm-bg); color: var(--dm-ink); font: inherit; }
+.dm-control:focus-visible,.dm-scroll:focus-visible,summary:focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }
+.dm-header-rule:is(header) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.dm-menu,.dm-choices,.dm-bars,.dm-stack,.dm-records { margin: 8px 0 0; padding: 0; list-style: none; }
+.dm-menu { display: grid; gap: 4px; }
+.dm-menu li { padding: 4px 8px; border-radius: 4px; }
+.dm-menu [aria-current] { background: var(--dm-bg); border-inline-start: 2px solid var(--dm-accent); }
+.dm-choices,.dm-message { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.dm-message { justify-content: space-between; }
+.dm-choices label,.dm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.dm-search input { flex: 1 1 120px; min-width: 0; }
+.dm-tabline,.dm-breadcrumb .dm-choices { margin-top: 0; }
+.dm-tabline li { padding: 4px 8px; border-block-end: 2px solid transparent; }
+.dm-tabline [aria-current] { border-color: var(--dm-accent); }
+.dm-crumb li + li::before { content: "/"; margin-inline-end: 8px; color: var(--dm-muted); }
+.dm-back { color: var(--dm-muted); }
+.dm-tag { display: inline-block; padding: 4px 8px; border-radius: 4px; background: var(--dm-bg); }
+.dm-status::before { content: ""; display: inline-block; margin-inline-end: 8px; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--dm-accent); }
+.dm-empty-state button,.dm-error-state button,.dm-error-state details { margin-top: 8px; }
+.dm-skeleton { display: flex; gap: 8px; margin-top: 12px; }
+.dm-skeleton-list { flex-direction: column; }
+.dm-skeleton span { display: block; background: var(--dm-neutral); border-radius: 4px; }
+.dm-skeleton-list span { block-size: 12px; inline-size: 100%; }
+.dm-skeleton-list span:nth-child(2) { inline-size: 76%; }
+.dm-skeleton-list span:nth-child(3) { inline-size: 60%; }
+.dm-skeleton-chart { align-items: end; }
+.dm-skeleton-chart span { flex: 1; block-size: 44px; }
+.dm-skeleton-chart span:nth-child(even) { block-size: 68px; }
+.dm-skeleton-chart span:last-child { block-size: 88px; }
+.dm-scroll { overflow: auto; max-inline-size: 100%; }
+.dm-tabular .dm-table,.dm-striped .dm-table { min-inline-size: 240px; }
+.dm-table thead { color: var(--dm-muted); }
+.dm-striped .dm-table td:first-child { text-align: left; color: var(--dm-muted); }
+.dm-comfort .dm-list li { display: grid; gap: 4px; }
+.dm-list li > *, .dm-records li > * { min-inline-size: 0; }
+.dm-list li strong { flex-shrink: 1; max-inline-size: 55%; text-align: end; }
+.dm-comfort .dm-list li > strong { max-inline-size: 100%; }
+.dm-list.dm-rank-number { list-style: decimal; padding-inline-start: 24px; }
+.dm-rank-number li { display: list-item; }
+.dm-rank-number strong { margin-inline-start: 8px; }
+.dm-rank-reading li { justify-content: start; }
+.dm-rank-reading li strong { text-align: start; }
+.dm-bars li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 4px 8px; padding-block: 4px; }
+.dm-bars .dm-chart { grid-column: 1 / -1; }
+.dm-bars small,.dm-keys { color: var(--dm-muted); }
+.dm-bars .dm-chart,.dm-stack .dm-chart { margin-top: 0; height: 16px; overflow: visible; }
+.dm-stack li { border-bottom: 1px solid var(--dm-border); padding: 8px 0; }
+.dm-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85em; }
+.dm-timeline li { display: grid; gap: 4px; }
+.dm-timeline li > span { color: var(--dm-muted); }
+.dm-records { display: grid; gap: 8px; }
+.dm-records:is(dl) { grid-template-columns: repeat(auto-fit,minmax(min(100%,104px),1fr)); }
+.dm-records dt { color: var(--dm-muted); }
+.dm-records dd { margin: 0; font-size: 1.25em; font-weight: 600; }
+.dm-records dd.dm-meta { margin-top: 4px; font-size: .8em; font-weight: 400; }
+.dm-records li { display: flex; gap: 12px; padding-block: 4px; align-items: baseline; border-block-end: 1px solid var(--dm-border); }
+.dm-log-detail li { justify-content: space-between; }
+.dm-records li p { margin-top: 4px; }
+.dm-chart-axis { display: flex; justify-content: space-between; gap: 12px; margin-inline-start: 20%; color: var(--dm-muted); font-size: .8em; }
+.dm-chart-axis span { min-width: 0; }
+.dm-chart-axis span:last-child { text-align: end; }
+.dm-tick { font-size: 12px; font-family: system-ui,sans-serif; fill: var(--dm-muted); }
+.dm-axis,.dm-zero,.dm-centerline,.dm-limit { vector-effect: non-scaling-stroke; }
+.dm-zero,.dm-centerline { stroke: var(--dm-muted); }
+.dm-limit { stroke: var(--dm-muted); stroke-dasharray: 4 4; }
+.dm-neutral { fill: var(--dm-neutral); }
+.dm-meter { max-inline-size: 200px; }
+.dm-meter-track,.dm-meter-line { fill: none; stroke-width: 8; stroke: var(--dm-neutral); }
+.dm-meter-line { stroke: var(--dm-accent); }
+.dm-donut-layout { display: grid; grid-template-columns: minmax(72px, 140px) minmax(0,1fr); gap: 12px; align-items: start; }
+.dm-donut-layout .dm-list { margin-top: 4px; }
+.dm-donut-layout .dm-tick { fill: var(--dm-ink); }
+.dm-ring { stroke-width: 18; fill: none; }
+.dm-series-1 { --series: var(--dm-accent); }
+.dm-series-2 { --series: var(--dm-neutral-deep); }
+.dm-series-3 { --series: var(--dm-neutral); }
+.dm-series-4 { --series: var(--dm-border); }
+.dm-ring { stroke: var(--series); }
+.dm-band { fill: var(--series); stroke: var(--dm-surface); stroke-width: .4; }
+.dm-heat-0 { fill: var(--dm-bg); }
+.dm-heat-1 { fill: var(--dm-neutral); }
+.dm-heat-2 { fill: var(--dm-neutral-deep); }
+.dm-heat-3 { fill: var(--dm-accent); }
+.dm-heat-label { fill: var(--dm-ink); font-size: 12px; }
+.dm-fill + .dm-heat-label { fill: var(--dm-accent-ink); }
+.dm-heatmap details { margin-top: 8px; color: var(--dm-ink); }
+.dm-gallery { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.5 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-gallery main { max-width: 1200px; margin: auto; padding: 24px; }
+.dm-gallery main > header { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+.dm-gallery main > header h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.25rem); }
+.dm-gallery main > section { margin-top: 32px; }
+.dm-gallery main > section > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--dm-border); }
+.dm-gallery main > section > section { margin-top: 20px; }
+.dm-gallery h3,.dm-gallery h4 { margin: 0; font-weight: 600; }
+.dm-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 12px; margin-top: 8px; }
+.dm-gallery-grid > div { display: grid; align-content: start; min-width: 0; }
+.dm-gallery-grid > div > p { margin: 4px 0 8px; color: var(--dm-muted); font-size: .875em; }
+.dm-gallery-note { color: var(--dm-muted); }
+@media (max-width: 480px) {
+  .dm-gallery main { padding: 12px; }
+  .dm-part { padding: 12px; }
+}
+
+.dm-divider { stroke: var(--dm-surface); stroke-width: 1.25; }
+
+.dm-rank-mark { stroke: var(--dm-accent); stroke-width: 6px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dm-bullet .dm-chart { max-height: 40px; }
+
+.dm-band-marks { position: relative; block-size: 20px; color: var(--dm-muted); font-size: .75em; }
+.dm-band-marks span { position: absolute; inset-inline-start: var(--dm-mark); transform: translateX(-50%); }
+
+</style>
+<style>
+
+:root { --dm-bg: light-dark(#f1f2f7,#191c26); --dm-surface: light-dark(#ffffff,#232835); --dm-ink: light-dark(#232735,#eaeef9); --dm-muted: light-dark(#555e72,#b5bed4); --dm-border: light-dark(#d9dde8,#424a62); --dm-accent: light-dark(#384f9b,#a7bafa); --dm-accent-ink: light-dark(#ffffff,#202641); }
+body { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.55 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+main { box-sizing: border-box; max-width: 1440px; margin: auto; padding: 24px; display: grid; gap: 20px;
+  grid-template-columns: repeat(4,minmax(0,1fr)); grid-auto-rows: minmax(88px,auto); }
+main > .dm-part { font-family: inherit; line-height: inherit; padding: 24px; border-radius: 16px; }
+.dm-part h1 { font-size: 28px; letter-spacing: -.02em; text-wrap: balance; }
+.dm-part .dm-value { font-size: 32px; }
+.dm-part .dm-meta { font-size: 12px; }
+.dm-trend > .dm-chart { max-width: 720px; margin-inline: auto; }
+.dm-trend > .dm-chart-axis { box-sizing: border-box; width: min(100%,720px); margin-inline: auto; padding-inline-start: min(20%,144px); }
+.dm-control, summary { min-height: 24px; }
+@media (max-width: 720px) {
+  main { padding: 12px; gap: 12px; grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; }
+  main > [data-part-id] { grid-column: auto !important; grid-row: auto !important; padding: 16px; }
+  .dm-part h1 { font-size: 24px; }
+}
+</style>
+<script id="dm-project" type="application/json">{"name": "한국과 세계의 기대수명", "purpose": "한국의 기대수명 변화와 다른 나라의 분포를 비교합니다.", "viewer": "인구 연구자", "screen": "PC와 모바일", "direction": {"product": "한국의 기대수명 변화와 다른 나라의 분포를 비교합니다.", "character": "간결하고 차분한 보고 화면", "world": "한국과 세계의 기대수명", "moments": "2005년 한국 기대수명 · 한국 기대수명", "signature": "같은 단위의 값은 같은 축에 정렬"}, "design": {"name": "변화 추적", "layout": "wall", "mood": "ink", "density": "airy"}, "baseline": {"title": {"hash": "57d6e8886a671684467377dae964a9cd6c86097f90af235e325f6c1302ef1d3a", "reason": "한국과 세계의 기대수명", "order": 0}, "feature": {"hash": "dd63940f6c0ce1b1978122a3de14d13f9ff38e79d7206d4cdefb7931252894f2", "reason": "한국 기대수명 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요.", "order": 1}, "extra": {"hash": "d275bb890a475b0a8495431000f966663facc19d726aa06a2286e833ed0e7476", "reason": "2005년 출산율과 기대수명 · 두 숫자가 함께 움직이는지 살필 때 골라요.", "order": 2}, "comparison": {"hash": "a307694accfdaf51994ebd3e2ca5ab8deb932e343b61910a5b50ff6640fd2114", "reason": "2005년 6개국 기대수명 · 앞선 항목의 값을 빠르게 비교할 때 골라요.", "order": 3}, "main": {"hash": "8752552ffe613c12f822a9156f089c958571f850dc1be521e5cb27056a3cd509", "reason": "2005년 한국 기대수명 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요.", "order": 4}, "second": {"hash": "514172977650d96c8b71921224902a8e098e8c1419241179cf6c9657566a2b4b", "reason": "1955년 대비 증가 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요.", "order": 5}}}</script>
+</head>
+<body><main data-columns="4">
+<header class="dm-part dm-header-rule" data-part-id="title" data-part="header" data-variant="rule" data-name="헤더 / 툴바" data-slot="1행 1열" data-kept="{}" data-values="{}" style="grid-column: span 4; grid-row: span 1">
+  <h1 data-field="title">한국과 세계의 기대수명</h1><p class="dm-meta" data-field="asof">공개 자료 · 단위 항목별 표시 · 기준 1955~2005년</p>
+</header>
+<section class="dm-part dm-trend" data-part-id="feature" data-part="trend" data-variant="line" data-name="추세 그래프 · 한국 기대수명" data-slot="2행 1열" data-kept="{}" data-values="{&quot;series&quot;:[{&quot;label&quot;:&quot;1955&quot;,&quot;value&quot;:55.9},{&quot;label&quot;:&quot;1960&quot;,&quot;value&quot;:59.11},{&quot;label&quot;:&quot;1965&quot;,&quot;value&quot;:61.36},{&quot;label&quot;:&quot;1970&quot;,&quot;value&quot;:63.57},{&quot;label&quot;:&quot;1975&quot;,&quot;value&quot;:65.73},{&quot;label&quot;:&quot;1980&quot;,&quot;value&quot;:67.33},{&quot;label&quot;:&quot;1985&quot;,&quot;value&quot;:69.87},{&quot;label&quot;:&quot;1990&quot;,&quot;value&quot;:72.13},{&quot;label&quot;:&quot;1995&quot;,&quot;value&quot;:74.34},{&quot;label&quot;:&quot;2000&quot;,&quot;value&quot;:76.34},{&quot;label&quot;:&quot;2005&quot;,&quot;value&quot;:78.78}],&quot;unit&quot;:&quot;세&quot;,&quot;item&quot;:&quot;feature&quot;,&quot;label&quot;:&quot;한국 기대수명&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;1955~2005년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gapminder&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/gapminder/&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다.&quot;}}" style="grid-column: span 4; grid-row: span 1">
+  <h2 data-field="title">한국 기대수명</h2><svg class="dm-chart" viewBox="0 0 360 150" role="img" aria-label="11개 구간에서 값 11개를 표시한 그래프, 최소 55.9, 최대 78.78, 단위 세"><line class="dm-axis" x1="78.00" y1="128.00" x2="348.00" y2="128.00"/><text class="dm-tick" x="72.00" y="132.00" text-anchor="end">55.9</text><line class="dm-axis" x1="78.00" y1="16.00" x2="348.00" y2="16.00"/><text class="dm-tick" x="72.00" y="20.00" text-anchor="end">78.78</text><line class="dm-axis" x1="78.00" y1="72.00" x2="348.00" y2="72.00"/><text class="dm-tick" x="72.00" y="76.00" text-anchor="end">67.34</text><polyline class="dm-line" points="90.18,128.00 114.55,112.29 138.91,101.27 163.27,90.45 187.64,79.88 212.00,72.05 236.36,59.62 260.73,48.55 285.09,37.73 309.45,27.94 333.82,16.00"/><circle class="dm-fill" cx="90.18" cy="128.00" r="3"/><circle class="dm-fill" cx="114.55" cy="112.29" r="3"/><circle class="dm-fill" cx="138.91" cy="101.27" r="3"/><circle class="dm-fill" cx="163.27" cy="90.45" r="3"/><circle class="dm-fill" cx="187.64" cy="79.88" r="3"/><circle class="dm-fill" cx="212.00" cy="72.05" r="3"/><circle class="dm-fill" cx="236.36" cy="59.62" r="3"/><circle class="dm-fill" cx="260.73" cy="48.55" r="3"/><circle class="dm-fill" cx="285.09" cy="37.73" r="3"/><circle class="dm-fill" cx="309.45" cy="27.94" r="3"/><circle class="dm-fill" cx="333.82" cy="16.00" r="3"/></svg><div class="dm-chart-axis"><span>1955</span><span>2005</span></div><p class="dm-meta">세로축 단위 세</p><p class="dm-meta" data-field="asof">공개 자료 · Gapminder · 단위 세 · 기준 1955~2005년</p>
+</section>
+<section class="dm-part dm-scatter" data-part-id="extra" data-part="scatter" data-variant="scatter-points" data-name="산점도 · 2005년 출산율과 기대수명" data-slot="3행 1열" data-kept="{}" data-values="{&quot;x_unit&quot;:&quot;명&quot;,&quot;points&quot;:[{&quot;x&quot;:6.91,&quot;y&quot;:57.63},{&quot;x&quot;:2.43,&quot;y&quot;:75.28},{&quot;x&quot;:1.84,&quot;y&quot;:81.24},{&quot;x&quot;:1.41,&quot;y&quot;:79.75},{&quot;x&quot;:2.05,&quot;y&quot;:73.18},{&quot;x&quot;:2.81,&quot;y&quot;:67.44},{&quot;x&quot;:1.79,&quot;y&quot;:75.24},{&quot;x&quot;:1.76,&quot;y&quot;:79.32},{&quot;x&quot;:3.56,&quot;y&quot;:68.97},{&quot;x&quot;:1.97,&quot;y&quot;:72.81},{&quot;x&quot;:1.54,&quot;y&quot;:80.43},{&quot;x&quot;:1.8,&quot;y&quot;:77.89},{&quot;x&quot;:1.62,&quot;y&quot;:72.98},{&quot;x&quot;:2.26,&quot;y&quot;:76.52},{&quot;x&quot;:2.04,&quot;y&quot;:79.44},{&quot;x&quot;:1.5,&quot;y&quot;:75.57},{&quot;x&quot;:1.47,&quot;y&quot;:77.68},{&quot;x&quot;:2.61,&quot;y&quot;:72.56},{&quot;x&quot;:2.8,&quot;y&quot;:73.61},{&quot;x&quot;:3.15,&quot;y&quot;:68.78},{&quot;x&quot;:2.46,&quot;y&quot;:73.58},{&quot;x&quot;:1.8,&quot;y&quot;:79.32},{&quot;x&quot;:1.92,&quot;y&quot;:80.56},{&quot;x&quot;:1.61,&quot;y&quot;:71.05},{&quot;x&quot;:1.34,&quot;y&quot;:79.64},{&quot;x&quot;:1.35,&quot;y&quot;:79.43},{&quot;x&quot;:2.34,&quot;y&quot;:72.38},{&quot;x&quot;:3.83,&quot;y&quot;:59.05},{&quot;x&quot;:0.96,&quot;y&quot;:81.77},{&quot;x&quot;:2.05,&quot;y&quot;:81.61},{&quot;x&quot;:2.96,&quot;y&quot;:65.39},{&quot;x&quot;:2.43,&quot;y&quot;:68.26},{&quot;x&quot;:1.78,&quot;y&quot;:73.55},{&quot;x&quot;:4.48,&quot;y&quot;:67.68},{&quot;x&quot;:1.87,&quot;y&quot;:79.1},{&quot;x&quot;:2.84,&quot;y&quot;:80.27},{&quot;x&quot;:1.34,&quot;y&quot;:80.99},{&quot;x&quot;:2.06,&quot;y&quot;:77.42},{&quot;x&quot;:1.27,&quot;y&quot;:82.5},{&quot;x&quot;:4.78,&quot;y&quot;:56.51},{&quot;x&quot;:2.2,&quot;y&quot;:75.44},{&quot;x&quot;:2.5,&quot;y&quot;:75.01},{&quot;x&quot;:1.71,&quot;y&quot;:79.63},{&quot;x&quot;:1.96,&quot;y&quot;:79.8},{&quot;x&quot;:6.07,&quot;y&quot;:56.63},{&quot;x&quot;:1.96,&quot;y&quot;:70.01},{&quot;x&quot;:1.84,&quot;y&quot;:80.37},{&quot;x&quot;:4.64,&quot;y&quot;:61.05},{&quot;x&quot;:2.69,&quot;y&quot;:77.16},{&quot;x&quot;:3.49,&quot;y&quot;:70.31},{&quot;x&quot;:1.24,&quot;y&quot;:75.19},{&quot;x&quot;:1.41,&quot;y&quot;:78.75},{&quot;x&quot;:5.44,&quot;y&quot;:58.22},{&quot;x&quot;:3.24,&quot;y&quot;:71.16},{&quot;x&quot;:2.51,&quot;y&quot;:52.1},{&quot;x&quot;:1.1,&quot;y&quot;:78.78},{&quot;x&quot;:1.33,&quot;y&quot;:80.58},{&quot;x&quot;:1.42,&quot;y&quot;:81.69},{&quot;x&quot;:2.22,&quot;y&quot;:76.81},{&quot;x&quot;:1.76,&quot;y&quot;:79.33},{&quot;x&quot;:2.06,&quot;y&quot;:77.73},{&quot;x&quot;:2.63,&quot;y&quot;:75.01}],&quot;unit&quot;:&quot;세&quot;,&quot;item&quot;:&quot;extra&quot;,&quot;label&quot;:&quot;2005년 출산율과 기대수명&quot;,&quot;shape&quot;:&quot;points&quot;,&quot;asof&quot;:&quot;1955~2005년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gapminder&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/gapminder/&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다.&quot;}}" style="grid-column: span 2; grid-row: span 1">
+  <h2 data-field="title">2005년 출산율과 기대수명</h2><svg class="dm-chart" viewBox="0 0 360 150" role="img" aria-label="두 수치의 관계를 보여 주는 산점도, 관측값 62개"><line class="dm-axis" x1="78.00" y1="120.00" x2="348.00" y2="120.00"/><text class="dm-tick" x="72.00" y="124.00" text-anchor="end">52.1</text><line class="dm-axis" x1="78.00" y1="16.00" x2="348.00" y2="16.00"/><text class="dm-tick" x="72.00" y="20.00" text-anchor="end">82.5</text><line class="dm-axis" x1="78.00" y1="68.00" x2="348.00" y2="68.00"/><text class="dm-tick" x="72.00" y="72.00" text-anchor="end">67.3</text><text class="dm-tick" x="82.00" y="142.00" text-anchor="start">0.96</text><text class="dm-tick" x="336.00" y="142.00" text-anchor="end">6.91</text><circle class="dm-fill" cx="336.00" cy="101.08" r="3"/><circle class="dm-fill" cx="144.75" cy="40.70" r="3"/><circle class="dm-fill" cx="119.57" cy="20.31" r="3"/><circle class="dm-fill" cx="101.21" cy="25.41" r="3"/><circle class="dm-fill" cx="128.53" cy="47.88" r="3"/><circle class="dm-fill" cx="160.97" cy="67.52" r="3"/><circle class="dm-fill" cx="117.43" cy="40.84" r="3"/><circle class="dm-fill" cx="116.15" cy="26.88" r="3"/><circle class="dm-fill" cx="192.99" cy="62.29" r="3"/><circle class="dm-fill" cx="125.12" cy="49.15" r="3"/><circle class="dm-fill" cx="106.76" cy="23.08" r="3"/><circle class="dm-fill" cx="117.86" cy="31.77" r="3"/><circle class="dm-fill" cx="110.17" cy="48.57" r="3"/><circle class="dm-fill" cx="137.50" cy="36.46" r="3"/><circle class="dm-fill" cx="128.10" cy="26.47" r="3"/><circle class="dm-fill" cx="105.05" cy="39.71" r="3"/><circle class="dm-fill" cx="103.77" cy="32.49" r="3"/><circle class="dm-fill" cx="152.44" cy="50.01" r="3"/><circle class="dm-fill" cx="160.55" cy="46.41" r="3"/><circle class="dm-fill" cx="175.49" cy="62.94" r="3"/><circle class="dm-fill" cx="146.03" cy="46.52" r="3"/><circle class="dm-fill" cx="117.86" cy="26.88" r="3"/><circle class="dm-fill" cx="122.98" cy="22.64" r="3"/><circle class="dm-fill" cx="109.75" cy="55.17" r="3"/><circle class="dm-fill" cx="98.22" cy="25.78" r="3"/><circle class="dm-fill" cx="98.65" cy="26.50" r="3"/><circle class="dm-fill" cx="140.91" cy="50.62" r="3"/><circle class="dm-fill" cx="204.52" cy="96.22" r="3"/><circle class="dm-fill" cx="82.00" cy="18.50" r="3"/><circle class="dm-fill" cx="128.53" cy="19.04" r="3"/><circle class="dm-fill" cx="167.38" cy="74.53" r="3"/><circle class="dm-fill" cx="144.75" cy="64.72" r="3"/><circle class="dm-fill" cx="117.01" cy="46.62" r="3"/><circle class="dm-fill" cx="232.27" cy="66.70" r="3"/><circle class="dm-fill" cx="120.85" cy="27.63" r="3"/><circle class="dm-fill" cx="162.26" cy="23.63" r="3"/><circle class="dm-fill" cx="98.22" cy="21.17" r="3"/><circle class="dm-fill" cx="128.96" cy="33.38" r="3"/><circle class="dm-fill" cx="95.23" cy="16.00" r="3"/><circle class="dm-fill" cx="245.07" cy="104.91" r="3"/><circle class="dm-fill" cx="134.93" cy="40.15" r="3"/><circle class="dm-fill" cx="147.74" cy="41.62" r="3"/><circle class="dm-fill" cx="114.02" cy="25.82" r="3"/><circle class="dm-fill" cx="124.69" cy="25.24" r="3"/><circle class="dm-fill" cx="300.14" cy="104.50" r="3"/><circle class="dm-fill" cx="124.69" cy="58.73" r="3"/><circle class="dm-fill" cx="119.57" cy="23.29" r="3"/><circle class="dm-fill" cx="239.10" cy="89.38" r="3"/><circle class="dm-fill" cx="155.85" cy="34.27" r="3"/><circle class="dm-fill" cx="190.00" cy="57.70" r="3"/><circle class="dm-fill" cx="93.95" cy="41.01" r="3"/><circle class="dm-fill" cx="101.21" cy="28.83" r="3"/><circle class="dm-fill" cx="273.25" cy="99.06" r="3"/><circle class="dm-fill" cx="179.33" cy="54.79" r="3"/><circle class="dm-fill" cx="148.17" cy="120.00" r="3"/><circle class="dm-fill" cx="87.98" cy="28.73" r="3"/><circle class="dm-fill" cx="97.79" cy="22.57" r="3"/><circle class="dm-fill" cx="101.64" cy="18.77" r="3"/><circle class="dm-fill" cx="135.79" cy="35.47" r="3"/><circle class="dm-fill" cx="116.15" cy="26.84" r="3"/><circle class="dm-fill" cx="128.96" cy="32.32" r="3"/><circle class="dm-fill" cx="153.29" cy="41.62" r="3"/></svg><p class="dm-meta">가로축 명 · 세로축 세</p><p class="dm-meta" data-field="asof">공개 자료 · Gapminder · 단위 세 · 기준 1955~2005년</p>
+</section>
+<section class="dm-part dm-rank-list" data-part-id="comparison" data-part="rank-list" data-variant="rank-reading" data-name="순위 목록 · 2005년 6개국 기대수명" data-slot="3행 3열" data-kept="{}" data-values="{&quot;series&quot;:[{&quot;label&quot;:&quot;중국&quot;,&quot;value&quot;:72.98},{&quot;label&quot;:&quot;프랑스&quot;,&quot;value&quot;:80.56},{&quot;label&quot;:&quot;인도&quot;,&quot;value&quot;:65.39},{&quot;label&quot;:&quot;일본&quot;,&quot;value&quot;:82.5},{&quot;label&quot;:&quot;한국&quot;,&quot;value&quot;:78.78},{&quot;label&quot;:&quot;미국&quot;,&quot;value&quot;:77.73}],&quot;unit&quot;:&quot;세&quot;,&quot;item&quot;:&quot;comparison&quot;,&quot;label&quot;:&quot;2005년 6개국 기대수명&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;1955~2005년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gapminder&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/gapminder/&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다.&quot;}}" style="grid-column: span 2; grid-row: span 1">
+  <h2 data-field="title">2005년 6개국 기대수명</h2><ul class="dm-list dm-rank-reading"><li><strong>82.5 세</strong><span>일본</span></li><li><strong>80.56 세</strong><span>프랑스</span></li><li><strong>78.78 세</strong><span>한국</span></li><li><strong>77.73 세</strong><span>미국</span></li><li><strong>72.98 세</strong><span>중국</span></li><li><strong>65.39 세</strong><span>인도</span></li></ul><p class="dm-meta" data-field="asof">공개 자료 · Gapminder · 단위 세 · 기준 1955~2005년</p>
+</section>
+<article class="dm-part dm-kpi" data-part-id="main" data-part="kpi" data-variant="basic" data-name="KPI 카드 · 2005년 한국 기대수명" data-slot="4행 1열" data-kept="{}" data-values="{&quot;value&quot;:78.78,&quot;unit&quot;:&quot;세&quot;,&quot;item&quot;:&quot;main&quot;,&quot;label&quot;:&quot;2005년 한국 기대수명&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;1955~2005년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gapminder&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/gapminder/&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다.&quot;}}" style="grid-column: span 2; grid-row: span 1">
+  <h2 data-field="title">2005년 한국 기대수명</h2><p class="dm-value"><strong data-field="value">78.78</strong><small data-field="unit">세</small></p><span class="dm-delta" data-field="delta"></span><p class="dm-meta" data-field="asof">공개 자료 · Gapminder · 단위 세 · 기준 1955~2005년</p>
+</article>
+<article class="dm-part dm-kpi" data-part-id="second" data-part="kpi" data-variant="basic" data-name="KPI 카드 · 1955년 대비 증가" data-slot="4행 3열" data-kept="{}" data-values="{&quot;value&quot;:22.88,&quot;unit&quot;:&quot;년&quot;,&quot;item&quot;:&quot;second&quot;,&quot;label&quot;:&quot;1955년 대비 증가&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;1955~2005년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gapminder&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/gapminder/&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다.&quot;}}" style="grid-column: span 2; grid-row: span 1">
+  <h2 data-field="title">1955년 대비 증가</h2><p class="dm-value"><strong data-field="value">22.88</strong><small data-field="unit">년</small></p><span class="dm-delta" data-field="delta"></span><p class="dm-meta" data-field="asof">공개 자료 · Gapminder · 단위 년 · 기준 1955~2005년</p>
+</article>
+</main></body></html>

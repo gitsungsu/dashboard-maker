@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공개 데이터로 보는 대시보드 24선</title>
+<style>
+:root{color-scheme:light dark;--page:light-dark(#f5f7f9,#151c22);--paper:light-dark(#fff,#202932);--ink:light-dark(#182731,#eff4f7);--sub:light-dark(#45596a,#b0c3d1);--line:light-dark(#d3dee5,#415360);--accent:light-dark(#096953,#80e3c3);font:15px/1.55 "맑은 고딕",system-ui,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--page);word-break:keep-all}
+main{max-width:1740px;margin:auto;padding:24px 3vw}
+header,section,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding-bottom:16px}
+header strong{font-size:18px}header span,small,p{color:var(--sub)}
+h1{font-size:clamp(24px,2.3vw,36px);margin:0;letter-spacing:-.03em}
+h2{font-size:19px;margin:0}
+p{margin:4px 0 12px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 28px}
+button,select{background:var(--paper);color:inherit;font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:6px;padding:7px 13px}
+button:hover,select:hover{border-color:var(--accent)}
+button[aria-pressed=true]{color:var(--paper);background:var(--accent);border-color:var(--accent);font-weight:700}
+a,summary,b{color:var(--accent)}a{text-underline-offset:4px}summary{cursor:pointer}
+#boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:16px 0}
+article{min-width:0;background:var(--paper);border:1px solid var(--line);padding:14px;border-radius:10px}
+article p,article a{font-size:14px}article b{margin-right:10px}
+.view{height:clamp(365px,34vw,565px);position:relative;overflow:hidden;border:1px solid var(--line)}
+iframe{border:none;position:absolute;inset:0;transform-origin:top left}
+#boards.single{grid-template-columns:1fr}
+.single .view{height:78vh}
+details{border-top:1px solid var(--line);padding-top:12px}
+details p{max-width:900px}
+@media(max-width:930px){#boards{grid-template-columns:1fr}.view{height:460px}nav{gap:5px;margin:12px 0 20px}button{font-size:14px;padding:6px 10px}main{padding:14px}header strong{font-size:16px}}
+</style></head>
+<body><main>
+<header><strong>대시보드 시안 모음</strong><span>공개 데이터 8종 · 시안 24개</span></header>
+<nav aria-label="데이터 주제"></nav>
+<section><div><h1></h1><p id="question"></p></div>
+<label>보기 방식　<select id="size"><option value="0">나란히 비교</option><option value="1">한 화면씩</option><option value="2">휴대폰 폭</option></select></label></section>
+<div id="boards"></div>
+<details><summary>데이터 출처와 집계 방식</summary><p id="method"></p>
+<div class="bar"><a id="source" target="_blank" rel="noopener"></a><a id="file" download>데이터와 시안 계획 저장 (.json)</a></div></details>
+</main><script>
+const sets = {
+  "retail": {
+    "id": "retail",
+    "tab": "소매 매출",
+    "name": "온라인 소매 매출",
+    "purpose": "매출이 집중된 달과 시장은 어디인가요?",
+    "period": "2011년 1~11월",
+    "source": {
+      "name": "UCI · D. Chen",
+      "url": "https://doi.org/10.24432/C5BW33",
+      "license": "CC BY 4.0",
+      "method": "Online Retail의 2011년 1~11월 거래 중 취소 송장과 수량·단가가 0 이하인 행을 제외했습니다. 463,513개 행의 수량과 단가를 곱해 월별·시장별 합계를 만 파운드로 반올림했습니다. 주문은 고유 송장 수입니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "판매액부터 확인합니다."
+      },
+      {
+        "name": "변화 추적",
+        "difference": "월별 판매액부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "판매액 상위 5개 시장부터 확인합니다."
+      }
+    ]
+  },
+  "bikes": {
+    "id": "bikes",
+    "tab": "공유 자전거",
+    "name": "공유 자전거 수요",
+    "purpose": "어느 달과 요일에 대여 수요가 높았나요?",
+    "period": "2012년",
+    "source": {
+      "name": "UCI · H. Fanaee-T",
+      "url": "https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset",
+      "license": "CC BY 4.0",
+      "method": "Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "연간 대여부터 확인합니다."
+      },
+      {
+        "name": "변화 추적",
+        "difference": "월별 대여 건수부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "요일별 하루 평균부터 확인합니다."
+      }
+    ]
+  },
+  "jobs": {
+    "id": "jobs",
+    "tab": "산업별 실업률",
+    "name": "미국 산업별 실업률",
+    "purpose": "산업별 실업률은 전년 같은 달과 얼마나 달라졌나요?",
+    "period": "2009년",
+    "source": {
+      "name": "미국 BLS · CPS",
+      "url": "https://vega.github.io/vega-datasets/datasets/unemployment_across_industries/",
+      "license": "미국 정부 공개 자료",
+      "method": "미국 CPS의 6개 산업을 골라 2009년 12월과 2008년 12월의 실업률 차이를 퍼센트포인트로 계산했습니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "12월 제조업부터 확인합니다."
+      },
+      {
+        "name": "변화 추적",
+        "difference": "월별 제조업 실업률부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "12월 산업별 실업률부터 확인합니다."
+      }
+    ]
+  },
+  "power": {
+    "id": "power",
+    "tab": "전력 생산",
+    "name": "아이오와 전력 생산",
+    "purpose": "발전원 구성이 어떻게 변했나요?",
+    "period": "2006~2017년",
+    "source": {
+      "name": "미국 EIA",
+      "url": "https://vega.github.io/vega-datasets/datasets/iowa_electricity/",
+      "license": "미국 정부 공개 자료",
+      "method": "미국 EIA 연간 순발전량의 천 MWh를 GWh로 표시했습니다. 발전원 합계와 재생 에너지 비중을 계산했습니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "2017년 순발전량부터 확인합니다."
+      },
+      {
+        "name": "변화 추적",
+        "difference": "연간 재생 에너지 발전량부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "2017년 발전원별 생산량부터 확인합니다."
+      }
+    ]
+  },
+  "weather": {
+    "id": "weather",
+    "tab": "강수량",
+    "name": "시애틀 강수 기록",
+    "purpose": "강수가 집중된 달은 언제인가요?",
+    "period": "2015년",
+    "source": {
+      "name": "미국 NOAA",
+      "url": "https://vega.github.io/vega-datasets/datasets/seattle_weather/",
+      "license": "미국 정부 공개 자료",
+      "method": "2015년 시애틀의 일 강수량을 합산했습니다. 강수일은 0mm 초과입니다. 날씨 분류는 Vega에서 기상 변수를 조합한 값입니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "누적 강수량부터 확인합니다."
+      },
+      {
+        "name": "변화 추적",
+        "difference": "월별 강수량부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "날씨별 일수부터 확인합니다."
+      }
+    ]
+  },
+  "korea": {
+    "id": "korea",
+    "tab": "기대수명",
+    "name": "한국과 세계의 기대수명",
+    "purpose": "한국의 기대수명 변화와 다른 나라의 분포를 비교합니다.",
+    "period": "1955~2005년",
+    "source": {
+      "name": "Gapminder",
+      "url": "https://vega.github.io/vega-datasets/datasets/gapminder/",
+      "license": "CC BY 4.0",
+      "method": "Vega의 Gapminder 과거 자료를 5년 간격으로 읽었습니다. 산점도는 2005년 62개국의 여성 1명당 출생아 수와 기대수명을 비교합니다. 최신 추정치와 다를 수 있습니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "2005년 한국 기대수명부터 확인합니다."
+      },
+      {
+        "name": "변화 추적",
+        "difference": "한국 기대수명부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "2005년 6개국 기대수명부터 확인합니다."
+      }
+    ]
+  },
+  "climate": {
+    "id": "climate",
+    "tab": "지구 기온",
+    "name": "지구 평균기온 편차",
+    "purpose": "최근 12년 편차가 장기 분포의 어디에 있나요?",
+    "period": "1880~2023년",
+    "source": {
+      "name": "NASA GISS",
+      "url": "https://vega.github.io/vega-datasets/datasets/global_temp/",
+      "license": "미국 정부 공개 자료",
+      "method": "GISTEMP의 육지와 해양을 합친 연평균 편차입니다. 1951~1980년 평균을 기준으로 한 Vega 수록본이며 10년 평균은 온전한 10년 단위로 계산했습니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "2023년 편차부터 확인합니다."
+      },
+      {
+        "name": "변화 추적",
+        "difference": "최근 12년 연평균 편차부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "10년 단위 평균 편차부터 확인합니다."
+      }
+    ]
+  },
+  "penguins": {
+    "id": "penguins",
+    "tab": "펭귄 관측",
+    "name": "팔머 펭귄 관측",
+    "purpose": "종별 몸무게와 지느러미 길이를 함께 비교합니다.",
+    "period": "2007~2009년",
+    "source": {
+      "name": "Gorman · Palmer LTER",
+      "url": "https://vega.github.io/vega-datasets/datasets/penguins/",
+      "license": "CC0 1.0",
+      "method": "344건 중 몸무게와 지느러미 길이가 모두 있는 관측을 분석했습니다. 산점도는 유효 표본의 세 번째마다 한 점씩 표시합니다. 분포와 평균은 유효 표본 전체입니다."
+    },
+    "drafts": [
+      {
+        "name": "핵심 지표",
+        "difference": "유효 관측부터 확인합니다."
+      },
+      {
+        "name": "관계 탐색",
+        "difference": "지느러미 길이와 몸무게부터 확인합니다."
+      },
+      {
+        "name": "항목 비교",
+        "difference": "종별 평균 몸무게부터 확인합니다."
+      }
+    ]
+  }
+};
+const find = s => document.querySelector(s);
+const boards = find("#boards"), size = find("#size");
+const element = (tag, text) => {
+  const el = document.createElement(tag);
+  if (text) el.textContent = text;
+  return el;
+};
+function resize() {
+  for (const box of document.querySelectorAll(".view")) {
+    const frame = box.firstElementChild;
+    const width = size.value === "2" ? 390 : Math.max(980, box.clientWidth);
+    const ratio = Math.min(box.clientWidth / width, 1);
+    Object.assign(frame.style, {width:width+"px",height:box.clientHeight/ratio+"px",
+      transform:"scale("+ratio+")",left:(box.clientWidth-width*ratio)/2+"px"});
+  }
+}
+function show(key) {
+  const item = sets[key] || sets.retail;
+  for (const tab of document.querySelectorAll("nav button")) tab.setAttribute("aria-pressed",String(tab.value===item.id));
+  find("h1").textContent = item.name;
+  find("#question").textContent = item.period + " · " + item.purpose;
+  find("#method").textContent = item.source.method;
+  find("#source").href = item.source.url;
+  find("#source").textContent = item.source.name + " · " + item.source.license + " ↗";
+  find("#file").href = item.id + "/plan.json";
+  boards.replaceChildren();
+  item.drafts.forEach((entry,i) => {
+    const card = element("article"), bar = element("div"), title = element("h2",entry.name);
+    title.prepend(element("b","0"+(i+1)));
+    const link = element("a","크게 보기 ↗");
+    link.href = item.id+"/"+(i+1)+".html"; link.target = "_blank"; link.rel = "noopener";
+    link.setAttribute("aria-label",entry.name+" 크게 보기");
+    bar.className = "bar";bar.append(title,link);
+    const view = element("div"), frame = element("iframe");
+    view.className = "view";frame.title=entry.name;frame.src=link.href;
+    frame.setAttribute("sandbox","");
+    view.append(frame);
+    card.append(bar,element("p",entry.difference),view);
+    boards.append(card);
+  });
+  resize();
+}
+for (const [id,item] of Object.entries(sets)) {
+  const button = element("button",item.tab);
+  button.value=id;button.onclick=()=>{location.hash=id};
+  find("nav").append(button);
+}
+size.onchange=()=>{boards.classList.toggle("single",size.value==="1");resize()};
+window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
+new ResizeObserver(resize).observe(boards);
+show(location.hash.slice(1));
+</script></body></html>

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>팔머 펭귄 관측</title>
+<style id="dm-parts-css">
+
+:root { color-scheme: light dark; --dm-bg: light-dark(#f1f4f6,#171c21); --dm-surface: light-dark(#fff,#22292f); --dm-ink: light-dark(#1c2930,#e7edf0); --dm-muted: light-dark(#526872,#aab9c0); --dm-border: light-dark(#d6e0e5,#3d4a53); --dm-accent: light-dark(#12766c,#6ddbc8); }
+.dm-part { box-sizing: border-box; min-width: 0; margin: 0; padding: 20px; border: 1px solid var(--dm-border); border-radius: 12px; background: var(--dm-surface); color: var(--dm-ink); font-family: "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-part h1,.dm-part h2,.dm-part p { margin: 0; }
+.dm-part h1 { font-size: 1.75em; letter-spacing: -.04em; }
+.dm-part h2 { font-size: 1em; }
+.dm-part .dm-meta { margin-top: 8px; color: var(--dm-muted); font-size: .8em; }
+.dm-part .dm-value { margin: 8px 0; font-size: 2em; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.dm-value small { margin-left: 4px; font-size: .5em; }
+.dm-delta { color: var(--dm-accent); font-size: .9em; }
+.dm-inline .dm-value { display: inline-block; margin-right: 12px; }
+.dm-chart { display: block; width: 100%; margin-top: 12px; }
+.dm-spark .dm-chart { max-height: 44px; }
+.dm-axis { stroke: var(--dm-border); }
+.dm-line { fill: none; stroke: var(--dm-accent); stroke-width: 2.5px; stroke-linejoin: round; }
+.dm-fill,.dm-area { fill: var(--dm-accent); }
+.dm-area { opacity: .18; }
+.dm-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .88em; }
+.dm-table th,.dm-table td { padding: 8px 4px; border-bottom: 1px solid var(--dm-border); text-align: left; }
+.dm-table th[scope="col"]:last-child,.dm-table td { text-align: right; }
+.dm-striped tbody tr:nth-child(odd) { background: var(--dm-bg); }
+.dm-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.dm-list li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--dm-border); }
+.dm-comfort li { margin: 4px 0; padding: 8px; background: var(--dm-bg); border-radius: 4px; border: 0; }
+.dm-header-rule { border-left: 4px solid var(--dm-accent); }
+.dm-empty { margin-top: 12px !important; color: var(--dm-muted); }
+
+:root {
+  --dm-neutral: light-dark(#d4e0e3,#42535d);
+  --dm-neutral-deep: light-dark(#627680,#9aabb4);
+  --dm-accent-ink: light-dark(#fff,#16252a);
+}
+.dm-part { font-variant-numeric: tabular-nums; }
+.dm-part .dm-tag,.dm-part [aria-current=page] { color: var(--dm-ink); }
+.dm-part input,.dm-part select,.dm-part button { max-inline-size: 100%; }
+.dm-control { box-sizing: border-box; border: 1px solid var(--dm-border); padding: 4px 8px; border-radius: 8px; background: var(--dm-bg); color: var(--dm-ink); font: inherit; }
+.dm-control:focus-visible,.dm-scroll:focus-visible,summary:focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }
+.dm-header-rule:is(header) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.dm-menu,.dm-choices,.dm-bars,.dm-stack,.dm-records { margin: 8px 0 0; padding: 0; list-style: none; }
+.dm-menu { display: grid; gap: 4px; }
+.dm-menu li { padding: 4px 8px; border-radius: 4px; }
+.dm-menu [aria-current] { background: var(--dm-bg); border-inline-start: 2px solid var(--dm-accent); }
+.dm-choices,.dm-message { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.dm-message { justify-content: space-between; }
+.dm-choices label,.dm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.dm-search input { flex: 1 1 120px; min-width: 0; }
+.dm-tabline,.dm-breadcrumb .dm-choices { margin-top: 0; }
+.dm-tabline li { padding: 4px 8px; border-block-end: 2px solid transparent; }
+.dm-tabline [aria-current] { border-color: var(--dm-accent); }
+.dm-crumb li + li::before { content: "/"; margin-inline-end: 8px; color: var(--dm-muted); }
+.dm-back { color: var(--dm-muted); }
+.dm-tag { display: inline-block; padding: 4px 8px; border-radius: 4px; background: var(--dm-bg); }
+.dm-status::before { content: ""; display: inline-block; margin-inline-end: 8px; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--dm-accent); }
+.dm-empty-state button,.dm-error-state button,.dm-error-state details { margin-top: 8px; }
+.dm-skeleton { display: flex; gap: 8px; margin-top: 12px; }
+.dm-skeleton-list { flex-direction: column; }
+.dm-skeleton span { display: block; background: var(--dm-neutral); border-radius: 4px; }
+.dm-skeleton-list span { block-size: 12px; inline-size: 100%; }
+.dm-skeleton-list span:nth-child(2) { inline-size: 76%; }
+.dm-skeleton-list span:nth-child(3) { inline-size: 60%; }
+.dm-skeleton-chart { align-items: end; }
+.dm-skeleton-chart span { flex: 1; block-size: 44px; }
+.dm-skeleton-chart span:nth-child(even) { block-size: 68px; }
+.dm-skeleton-chart span:last-child { block-size: 88px; }
+.dm-scroll { overflow: auto; max-inline-size: 100%; }
+.dm-tabular .dm-table,.dm-striped .dm-table { min-inline-size: 240px; }
+.dm-table thead { color: var(--dm-muted); }
+.dm-striped .dm-table td:first-child { text-align: left; color: var(--dm-muted); }
+.dm-comfort .dm-list li { display: grid; gap: 4px; }
+.dm-list li > *, .dm-records li > * { min-inline-size: 0; }
+.dm-list li strong { flex-shrink: 1; max-inline-size: 55%; text-align: end; }
+.dm-comfort .dm-list li > strong { max-inline-size: 100%; }
+.dm-list.dm-rank-number { list-style: decimal; padding-inline-start: 24px; }
+.dm-rank-number li { display: list-item; }
+.dm-rank-number strong { margin-inline-start: 8px; }
+.dm-rank-reading li { justify-content: start; }
+.dm-rank-reading li strong { text-align: start; }
+.dm-bars li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 4px 8px; padding-block: 4px; }
+.dm-bars .dm-chart { grid-column: 1 / -1; }
+.dm-bars small,.dm-keys { color: var(--dm-muted); }
+.dm-bars .dm-chart,.dm-stack .dm-chart { margin-top: 0; height: 16px; overflow: visible; }
+.dm-stack li { border-bottom: 1px solid var(--dm-border); padding: 8px 0; }
+.dm-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85em; }
+.dm-timeline li { display: grid; gap: 4px; }
+.dm-timeline li > span { color: var(--dm-muted); }
+.dm-records { display: grid; gap: 8px; }
+.dm-records:is(dl) { grid-template-columns: repeat(auto-fit,minmax(min(100%,104px),1fr)); }
+.dm-records dt { color: var(--dm-muted); }
+.dm-records dd { margin: 0; font-size: 1.25em; font-weight: 600; }
+.dm-records dd.dm-meta { margin-top: 4px; font-size: .8em; font-weight: 400; }
+.dm-records li { display: flex; gap: 12px; padding-block: 4px; align-items: baseline; border-block-end: 1px solid var(--dm-border); }
+.dm-log-detail li { justify-content: space-between; }
+.dm-records li p { margin-top: 4px; }
+.dm-chart-axis { display: flex; justify-content: space-between; gap: 12px; margin-inline-start: 20%; color: var(--dm-muted); font-size: .8em; }
+.dm-chart-axis span { min-width: 0; }
+.dm-chart-axis span:last-child { text-align: end; }
+.dm-tick { font-size: 12px; font-family: system-ui,sans-serif; fill: var(--dm-muted); }
+.dm-axis,.dm-zero,.dm-centerline,.dm-limit { vector-effect: non-scaling-stroke; }
+.dm-zero,.dm-centerline { stroke: var(--dm-muted); }
+.dm-limit { stroke: var(--dm-muted); stroke-dasharray: 4 4; }
+.dm-neutral { fill: var(--dm-neutral); }
+.dm-meter { max-inline-size: 200px; }
+.dm-meter-track,.dm-meter-line { fill: none; stroke-width: 8; stroke: var(--dm-neutral); }
+.dm-meter-line { stroke: var(--dm-accent); }
+.dm-donut-layout { display: grid; grid-template-columns: minmax(72px, 140px) minmax(0,1fr); gap: 12px; align-items: start; }
+.dm-donut-layout .dm-list { margin-top: 4px; }
+.dm-donut-layout .dm-tick { fill: var(--dm-ink); }
+.dm-ring { stroke-width: 18; fill: none; }
+.dm-series-1 { --series: var(--dm-accent); }
+.dm-series-2 { --series: var(--dm-neutral-deep); }
+.dm-series-3 { --series: var(--dm-neutral); }
+.dm-series-4 { --series: var(--dm-border); }
+.dm-ring { stroke: var(--series); }
+.dm-band { fill: var(--series); stroke: var(--dm-surface); stroke-width: .4; }
+.dm-heat-0 { fill: var(--dm-bg); }
+.dm-heat-1 { fill: var(--dm-neutral); }
+.dm-heat-2 { fill: var(--dm-neutral-deep); }
+.dm-heat-3 { fill: var(--dm-accent); }
+.dm-heat-label { fill: var(--dm-ink); font-size: 12px; }
+.dm-fill + .dm-heat-label { fill: var(--dm-accent-ink); }
+.dm-heatmap details { margin-top: 8px; color: var(--dm-ink); }
+.dm-gallery { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.5 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-gallery main { max-width: 1200px; margin: auto; padding: 24px; }
+.dm-gallery main > header { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+.dm-gallery main > header h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.25rem); }
+.dm-gallery main > section { margin-top: 32px; }
+.dm-gallery main > section > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--dm-border); }
+.dm-gallery main > section > section { margin-top: 20px; }
+.dm-gallery h3,.dm-gallery h4 { margin: 0; font-weight: 600; }
+.dm-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 12px; margin-top: 8px; }
+.dm-gallery-grid > div { display: grid; align-content: start; min-width: 0; }
+.dm-gallery-grid > div > p { margin: 4px 0 8px; color: var(--dm-muted); font-size: .875em; }
+.dm-gallery-note { color: var(--dm-muted); }
+@media (max-width: 480px) {
+  .dm-gallery main { padding: 12px; }
+  .dm-part { padding: 12px; }
+}
+
+.dm-divider { stroke: var(--dm-surface); stroke-width: 1.25; }
+
+.dm-rank-mark { stroke: var(--dm-accent); stroke-width: 6px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dm-bullet .dm-chart { max-height: 40px; }
+
+.dm-band-marks { position: relative; block-size: 20px; color: var(--dm-muted); font-size: .75em; }
+.dm-band-marks span { position: absolute; inset-inline-start: var(--dm-mark); transform: translateX(-50%); }
+
+</style>
+<style>
+
+:root { --dm-bg: light-dark(#f1f4f6,#171c21); --dm-surface: light-dark(#ffffff,#22292f); --dm-ink: light-dark(#1c2930,#e7edf0); --dm-muted: light-dark(#526872,#aab9c0); --dm-border: light-dark(#d6e0e5,#3d4a53); --dm-accent: light-dark(#12766c,#6ddbc8); --dm-accent-ink: light-dark(#ffffff,#16252a); }
+body { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.55 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+main { box-sizing: border-box; max-width: 1440px; margin: auto; padding: 20px; display: grid; gap: 16px;
+  grid-template-columns: repeat(6,minmax(0,1fr)); grid-auto-rows: minmax(88px,auto); }
+main > .dm-part { font-family: inherit; line-height: inherit; padding: 20px; border-radius: 12px; }
+.dm-part h1 { font-size: 28px; letter-spacing: -.02em; text-wrap: balance; }
+.dm-part .dm-value { font-size: 32px; }
+.dm-part .dm-meta { font-size: 12px; }
+.dm-trend > .dm-chart { max-width: 720px; margin-inline: auto; }
+.dm-trend > .dm-chart-axis { box-sizing: border-box; width: min(100%,720px); margin-inline: auto; padding-inline-start: min(20%,144px); }
+.dm-control, summary { min-height: 24px; }
+@media (max-width: 720px) {
+  main { padding: 12px; gap: 12px; grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; }
+  main > [data-part-id] { grid-column: auto !important; grid-row: auto !important; padding: 16px; }
+  .dm-part h1 { font-size: 24px; }
+}
+</style>
+<script id="dm-project" type="application/json">{"name": "팔머 펭귄 관측", "purpose": "종별 몸무게와 지느러미 길이를 함께 비교합니다.", "viewer": "생태 연구자", "screen": "PC와 모바일", "direction": {"product": "종별 몸무게와 지느러미 길이를 함께 비교합니다.", "character": "간결하고 차분한 보고 화면", "world": "팔머 펭귄 관측", "moments": "유효 관측 · 지느러미 길이와 몸무게", "signature": "같은 단위의 값은 같은 축에 정렬"}, "design": {"name": "핵심 지표", "layout": "numbers", "mood": "cool", "density": "standard"}, "baseline": {"title": {"hash": "6ed8f7b220d9216488b4edabdda7867e4d10156d153d44df93301f27c26e1a56", "reason": "팔머 펭귄 관측", "order": 0}, "main": {"hash": "f6155d9363eb6564d11cbba9510de012438f623aa70c677f96742036d3ca675b", "reason": "유효 관측 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요.", "order": 1}, "second": {"hash": "4bb9a454ee8c20b991761edf728f56c423d5fb0bb27e6509ec0a3535054440fe", "reason": "제외된 관측 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요.", "order": 2}, "feature": {"hash": "fe70122e03e0024db436f9bb4abb04db1e1a0cd4b8594f47181cc5f3ed27f655", "reason": "지느러미 길이와 몸무게 · 두 숫자가 함께 움직이는지 살필 때 골라요.", "order": 3}, "comparison": {"hash": "7993ec4be816984452c21a1ebd35087618c3fc25fb2fba20152c27299e16af89", "reason": "종별 평균 몸무게 · 항목별 크기를 막대 길이로 비교할 때 골라요.", "order": 4}, "extra": {"hash": "c9b6dc6cbe38fd24b9c9644470abf2af3345e851a81e3e4ae8935c07dc5b584d", "reason": "몸무게 분포 · 숫자가 몰리는 범위를 크게 나누어 볼 때 골라요.", "order": 5}}}</script>
+</head>
+<body><main data-columns="6">
+<header class="dm-part dm-header-rule" data-part-id="title" data-part="header" data-variant="rule" data-name="헤더 / 툴바" data-slot="1행 1열" data-kept="{}" data-values="{}" style="grid-column: span 6; grid-row: span 1">
+  <h1 data-field="title">팔머 펭귄 관측</h1><p class="dm-meta" data-field="asof">공개 자료 · 단위 항목별 표시 · 기준 2007~2009년</p>
+</header>
+<article class="dm-part dm-kpi" data-part-id="main" data-part="kpi" data-variant="basic" data-name="KPI 카드 · 유효 관측" data-slot="2행 1열" data-kept="{}" data-values="{&quot;value&quot;:342,&quot;unit&quot;:&quot;건&quot;,&quot;item&quot;:&quot;main&quot;,&quot;label&quot;:&quot;유효 관측&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;2007~2009년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gorman · Palmer LTER&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/penguins/&quot;,&quot;license&quot;:&quot;CC0 1.0&quot;,&quot;method&quot;:&quot;344건 중 몸무게와 지느러미 길이가 모두 있는 관측을 분석했습니다. 산점도는 유효 표본의 세 번째마다 한 점씩 표시합니다. 분포와 평균은 유효 표본 전체입니다.&quot;}}" style="grid-column: span 3; grid-row: span 1">
+  <h2 data-field="title">유효 관측</h2><p class="dm-value"><strong data-field="value">342</strong><small data-field="unit">건</small></p><span class="dm-delta" data-field="delta"></span><p class="dm-meta" data-field="asof">공개 자료 · Gorman · Palmer LTER · 단위 건 · 기준 2007~2009년</p>
+</article>
+<article class="dm-part dm-inline" data-part-id="second" data-part="kpi" data-variant="inline" data-name="KPI 카드 · 제외된 관측" data-slot="2행 4열" data-kept="{}" data-values="{&quot;value&quot;:2,&quot;unit&quot;:&quot;건&quot;,&quot;item&quot;:&quot;second&quot;,&quot;label&quot;:&quot;제외된 관측&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;2007~2009년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gorman · Palmer LTER&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/penguins/&quot;,&quot;license&quot;:&quot;CC0 1.0&quot;,&quot;method&quot;:&quot;344건 중 몸무게와 지느러미 길이가 모두 있는 관측을 분석했습니다. 산점도는 유효 표본의 세 번째마다 한 점씩 표시합니다. 분포와 평균은 유효 표본 전체입니다.&quot;}}" style="grid-column: span 3; grid-row: span 1">
+  <h2 data-field="title">제외된 관측</h2><div><span class="dm-value"><strong data-field="value">2</strong><small data-field="unit">건</small></span><span class="dm-delta" data-field="delta"></span></div><p class="dm-meta" data-field="asof">공개 자료 · Gorman · Palmer LTER · 단위 건 · 기준 2007~2009년</p>
+</article>
+<section class="dm-part dm-scatter" data-part-id="feature" data-part="scatter" data-variant="scatter-points" data-name="산점도 · 지느러미 길이와 몸무게" data-slot="3행 1열" data-kept="{}" data-values="{&quot;x_unit&quot;:&quot;mm&quot;,&quot;points&quot;:[{&quot;x&quot;:181,&quot;y&quot;:3750},{&quot;x&quot;:193,&quot;y&quot;:3450},{&quot;x&quot;:195,&quot;y&quot;:4675},{&quot;x&quot;:186,&quot;y&quot;:3300},{&quot;x&quot;:191,&quot;y&quot;:3800},{&quot;x&quot;:195,&quot;y&quot;:3450},{&quot;x&quot;:194,&quot;y&quot;:4200},{&quot;x&quot;:189,&quot;y&quot;:3800},{&quot;x&quot;:187,&quot;y&quot;:3800},{&quot;x&quot;:172,&quot;y&quot;:3150},{&quot;x&quot;:178,&quot;y&quot;:3900},{&quot;x&quot;:195,&quot;y&quot;:3325},{&quot;x&quot;:180,&quot;y&quot;:3550},{&quot;x&quot;:182,&quot;y&quot;:3150},{&quot;x&quot;:196,&quot;y&quot;:4400},{&quot;x&quot;:182,&quot;y&quot;:3425},{&quot;x&quot;:191,&quot;y&quot;:4150},{&quot;x&quot;:190,&quot;y&quot;:3450},{&quot;x&quot;:191,&quot;y&quot;:3700},{&quot;x&quot;:181,&quot;y&quot;:2850},{&quot;x&quot;:195,&quot;y&quot;:4400},{&quot;x&quot;:184,&quot;y&quot;:2850},{&quot;x&quot;:188,&quot;y&quot;:4100},{&quot;x&quot;:190,&quot;y&quot;:3600},{&quot;x&quot;:197,&quot;y&quot;:4150},{&quot;x&quot;:191,&quot;y&quot;:3700},{&quot;x&quot;:195,&quot;y&quot;:4000},{&quot;x&quot;:187,&quot;y&quot;:3800},{&quot;x&quot;:194,&quot;y&quot;:3550},{&quot;x&quot;:189,&quot;y&quot;:3950},{&quot;x&quot;:205,&quot;y&quot;:4300},{&quot;x&quot;:187,&quot;y&quot;:3300},{&quot;x&quot;:196,&quot;y&quot;:4350},{&quot;x&quot;:192,&quot;y&quot;:3725},{&quot;x&quot;:190,&quot;y&quot;:4250},{&quot;x&quot;:199,&quot;y&quot;:3750},{&quot;x&quot;:197,&quot;y&quot;:4775},{&quot;x&quot;:193,&quot;y&quot;:3200},{&quot;x&quot;:196,&quot;y&quot;:4075},{&quot;x&quot;:189,&quot;y&quot;:3350},{&quot;x&quot;:198,&quot;y&quot;:3500},{&quot;x&quot;:186,&quot;y&quot;:3050},{&quot;x&quot;:195,&quot;y&quot;:4300},{&quot;x&quot;:190,&quot;y&quot;:3325},{&quot;x&quot;:199,&quot;y&quot;:4475},{&quot;x&quot;:191,&quot;y&quot;:3175},{&quot;x&quot;:193,&quot;y&quot;:4250},{&quot;x&quot;:188,&quot;y&quot;:3050},{&quot;x&quot;:185,&quot;y&quot;:3650},{&quot;x&quot;:195,&quot;y&quot;:3450},{&quot;x&quot;:201,&quot;y&quot;:4000},{&quot;x&quot;:193,&quot;y&quot;:3650},{&quot;x&quot;:198,&quot;y&quot;:3950},{&quot;x&quot;:195,&quot;y&quot;:4150},{&quot;x&quot;:194,&quot;y&quot;:3775},{&quot;x&quot;:190,&quot;y&quot;:3575},{&quot;x&quot;:181,&quot;y&quot;:3700},{&quot;x&quot;:181,&quot;y&quot;:3600},{&quot;x&quot;:193,&quot;y&quot;:3800},{&quot;x&quot;:200,&quot;y&quot;:3400},{&quot;x&quot;:205,&quot;y&quot;:4550},{&quot;x&quot;:187,&quot;y&quot;:3350},{&quot;x&quot;:199,&quot;y&quot;:3900},{&quot;x&quot;:192,&quot;y&quot;:2700},{&quot;x&quot;:187,&quot;y&quot;:3650},{&quot;x&quot;:196,&quot;y&quot;:3675},{&quot;x&quot;:212,&quot;y&quot;:4300},{&quot;x&quot;:199,&quot;y&quot;:3325},{&quot;x&quot;:203,&quot;y&quot;:4050},{&quot;x&quot;:191,&quot;y&quot;:3250},{&quot;x&quot;:194,&quot;y&quot;:3525},{&quot;x&quot;:195,&quot;y&quot;:3650},{&quot;x&quot;:193,&quot;y&quot;:3775},{&quot;x&quot;:211,&quot;y&quot;:4500},{&quot;x&quot;:218,&quot;y&quot;:5700},{&quot;x&quot;:211,&quot;y&quot;:4800},{&quot;x&quot;:215,&quot;y&quot;:5150},{&quot;x&quot;:214,&quot;y&quot;:4650},{&quot;x&quot;:217,&quot;y&quot;:5850},{&quot;x&quot;:209,&quot;y&quot;:4800},{&quot;x&quot;:215,&quot;y&quot;:5000},{&quot;x&quot;:215,&quot;y&quot;:5000},{&quot;x&quot;:215,&quot;y&quot;:5650},{&quot;x&quot;:222,&quot;y&quot;:5250},{&quot;x&quot;:230,&quot;y&quot;:6050},{&quot;x&quot;:213,&quot;y&quot;:4950},{&quot;x&quot;:208,&quot;y&quot;:5350},{&quot;x&quot;:210,&quot;y&quot;:4300},{&quot;x&quot;:217,&quot;y&quot;:4900},{&quot;x&quot;:213,&quot;y&quot;:5100},{&quot;x&quot;:220,&quot;y&quot;:5300},{&quot;x&quot;:217,&quot;y&quot;:4900},{&quot;x&quot;:220,&quot;y&quot;:5000},{&quot;x&quot;:208,&quot;y&quot;:4200},{&quot;x&quot;:231,&quot;y&quot;:5650},{&quot;x&quot;:214,&quot;y&quot;:4650},{&quot;x&quot;:223,&quot;y&quot;:5550},{&quot;x&quot;:221,&quot;y&quot;:5100},{&quot;x&quot;:230,&quot;y&quot;:5800},{&quot;x&quot;:215,&quot;y&quot;:4750},{&quot;x&quot;:221,&quot;y&quot;:5450},{&quot;x&quot;:212,&quot;y&quot;:4750},{&quot;x&quot;:218,&quot;y&quot;:5300},{&quot;x&quot;:218,&quot;y&quot;:4950},{&quot;x&quot;:224,&quot;y&quot;:5650},{&quot;x&quot;:216,&quot;y&quot;:4925},{&quot;x&quot;:225,&quot;y&quot;:5250},{&quot;x&quot;:215,&quot;y&quot;:4975},{&quot;x&quot;:215,&quot;y&quot;:5500},{&quot;x&quot;:208,&quot;y&quot;:4575},{&quot;x&quot;:229,&quot;y&quot;:5950},{&quot;x&quot;:217,&quot;y&quot;:4375},{&quot;x&quot;:222,&quot;y&quot;:6000},{&quot;x&quot;:222,&quot;y&quot;:5750}],&quot;unit&quot;:&quot;g&quot;,&quot;item&quot;:&quot;feature&quot;,&quot;label&quot;:&quot;지느러미 길이와 몸무게&quot;,&quot;shape&quot;:&quot;points&quot;,&quot;asof&quot;:&quot;2007~2009년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gorman · Palmer LTER&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/penguins/&quot;,&quot;license&quot;:&quot;CC0 1.0&quot;,&quot;method&quot;:&quot;344건 중 몸무게와 지느러미 길이가 모두 있는 관측을 분석했습니다. 산점도는 유효 표본의 세 번째마다 한 점씩 표시합니다. 분포와 평균은 유효 표본 전체입니다.&quot;}}" style="grid-column: span 4; grid-row: span 1">
+  <h2 data-field="title">지느러미 길이와 몸무게</h2><svg class="dm-chart" viewBox="0 0 360 150" role="img" aria-label="두 수치의 관계를 보여 주는 산점도, 관측값 114개"><line class="dm-axis" x1="78.00" y1="120.00" x2="348.00" y2="120.00"/><text class="dm-tick" x="72.00" y="124.00" text-anchor="end">2,700</text><line class="dm-axis" x1="78.00" y1="16.00" x2="348.00" y2="16.00"/><text class="dm-tick" x="72.00" y="20.00" text-anchor="end">6,050</text><line class="dm-axis" x1="78.00" y1="68.00" x2="348.00" y2="68.00"/><text class="dm-tick" x="72.00" y="72.00" text-anchor="end">4,375</text><text class="dm-tick" x="82.00" y="142.00" text-anchor="start">172</text><text class="dm-tick" x="336.00" y="142.00" text-anchor="end">231</text><circle class="dm-fill" cx="120.75" cy="87.40" r="3"/><circle class="dm-fill" cx="172.41" cy="96.72" r="3"/><circle class="dm-fill" cx="181.02" cy="58.69" r="3"/><circle class="dm-fill" cx="142.27" cy="101.37" r="3"/><circle class="dm-fill" cx="163.80" cy="85.85" r="3"/><circle class="dm-fill" cx="181.02" cy="96.72" r="3"/><circle class="dm-fill" cx="176.71" cy="73.43" r="3"/><circle class="dm-fill" cx="155.19" cy="85.85" r="3"/><circle class="dm-fill" cx="146.58" cy="85.85" r="3"/><circle class="dm-fill" cx="82.00" cy="106.03" r="3"/><circle class="dm-fill" cx="107.83" cy="82.75" r="3"/><circle class="dm-fill" cx="181.02" cy="100.60" r="3"/><circle class="dm-fill" cx="116.44" cy="93.61" r="3"/><circle class="dm-fill" cx="125.05" cy="106.03" r="3"/><circle class="dm-fill" cx="185.32" cy="67.22" r="3"/><circle class="dm-fill" cx="125.05" cy="97.49" r="3"/><circle class="dm-fill" cx="163.80" cy="74.99" r="3"/><circle class="dm-fill" cx="159.49" cy="96.72" r="3"/><circle class="dm-fill" cx="163.80" cy="88.96" r="3"/><circle class="dm-fill" cx="120.75" cy="115.34" r="3"/><circle class="dm-fill" cx="181.02" cy="67.22" r="3"/><circle class="dm-fill" cx="133.66" cy="115.34" r="3"/><circle class="dm-fill" cx="150.88" cy="76.54" r="3"/><circle class="dm-fill" cx="159.49" cy="92.06" r="3"/><circle class="dm-fill" cx="189.63" cy="74.99" r="3"/><circle class="dm-fill" cx="163.80" cy="88.96" r="3"/><circle class="dm-fill" cx="181.02" cy="79.64" r="3"/><circle class="dm-fill" cx="146.58" cy="85.85" r="3"/><circle class="dm-fill" cx="176.71" cy="93.61" r="3"/><circle class="dm-fill" cx="155.19" cy="81.19" r="3"/><circle class="dm-fill" cx="224.07" cy="70.33" r="3"/><circle class="dm-fill" cx="146.58" cy="101.37" r="3"/><circle class="dm-fill" cx="185.32" cy="68.78" r="3"/><circle class="dm-fill" cx="168.10" cy="88.18" r="3"/><circle class="dm-fill" cx="159.49" cy="71.88" r="3"/><circle class="dm-fill" cx="198.24" cy="87.40" r="3"/><circle class="dm-fill" cx="189.63" cy="55.58" r="3"/><circle class="dm-fill" cx="172.41" cy="104.48" r="3"/><circle class="dm-fill" cx="185.32" cy="77.31" r="3"/><circle class="dm-fill" cx="155.19" cy="99.82" r="3"/><circle class="dm-fill" cx="193.93" cy="95.16" r="3"/><circle class="dm-fill" cx="142.27" cy="109.13" r="3"/><circle class="dm-fill" cx="181.02" cy="70.33" r="3"/><circle class="dm-fill" cx="159.49" cy="100.60" r="3"/><circle class="dm-fill" cx="198.24" cy="64.90" r="3"/><circle class="dm-fill" cx="163.80" cy="105.25" r="3"/><circle class="dm-fill" cx="172.41" cy="71.88" r="3"/><circle class="dm-fill" cx="150.88" cy="109.13" r="3"/><circle class="dm-fill" cx="137.97" cy="90.51" r="3"/><circle class="dm-fill" cx="181.02" cy="96.72" r="3"/><circle class="dm-fill" cx="206.85" cy="79.64" r="3"/><circle class="dm-fill" cx="172.41" cy="90.51" r="3"/><circle class="dm-fill" cx="193.93" cy="81.19" r="3"/><circle class="dm-fill" cx="181.02" cy="74.99" r="3"/><circle class="dm-fill" cx="176.71" cy="86.63" r="3"/><circle class="dm-fill" cx="159.49" cy="92.84" r="3"/><circle class="dm-fill" cx="120.75" cy="88.96" r="3"/><circle class="dm-fill" cx="120.75" cy="92.06" r="3"/><circle class="dm-fill" cx="172.41" cy="85.85" r="3"/><circle class="dm-fill" cx="202.54" cy="98.27" r="3"/><circle class="dm-fill" cx="224.07" cy="62.57" r="3"/><circle class="dm-fill" cx="146.58" cy="99.82" r="3"/><circle class="dm-fill" cx="198.24" cy="82.75" r="3"/><circle class="dm-fill" cx="168.10" cy="120.00" r="3"/><circle class="dm-fill" cx="146.58" cy="90.51" r="3"/><circle class="dm-fill" cx="185.32" cy="89.73" r="3"/><circle class="dm-fill" cx="254.20" cy="70.33" r="3"/><circle class="dm-fill" cx="198.24" cy="100.60" r="3"/><circle class="dm-fill" cx="215.46" cy="78.09" r="3"/><circle class="dm-fill" cx="163.80" cy="102.93" r="3"/><circle class="dm-fill" cx="176.71" cy="94.39" r="3"/><circle class="dm-fill" cx="181.02" cy="90.51" r="3"/><circle class="dm-fill" cx="172.41" cy="86.63" r="3"/><circle class="dm-fill" cx="249.90" cy="64.12" r="3"/><circle class="dm-fill" cx="280.03" cy="26.87" r="3"/><circle class="dm-fill" cx="249.90" cy="54.81" r="3"/><circle class="dm-fill" cx="267.12" cy="43.94" r="3"/><circle class="dm-fill" cx="262.81" cy="59.46" r="3"/><circle class="dm-fill" cx="275.73" cy="22.21" r="3"/><circle class="dm-fill" cx="241.29" cy="54.81" r="3"/><circle class="dm-fill" cx="267.12" cy="48.60" r="3"/><circle class="dm-fill" cx="267.12" cy="48.60" r="3"/><circle class="dm-fill" cx="267.12" cy="28.42" r="3"/><circle class="dm-fill" cx="297.25" cy="40.84" r="3"/><circle class="dm-fill" cx="331.69" cy="16.00" r="3"/><circle class="dm-fill" cx="258.51" cy="50.15" r="3"/><circle class="dm-fill" cx="236.98" cy="37.73" r="3"/><circle class="dm-fill" cx="245.59" cy="70.33" r="3"/><circle class="dm-fill" cx="275.73" cy="51.70" r="3"/><circle class="dm-fill" cx="258.51" cy="45.49" r="3"/><circle class="dm-fill" cx="288.64" cy="39.28" r="3"/><circle class="dm-fill" cx="275.73" cy="51.70" r="3"/><circle class="dm-fill" cx="288.64" cy="48.60" r="3"/><circle class="dm-fill" cx="236.98" cy="73.43" r="3"/><circle class="dm-fill" cx="336.00" cy="28.42" r="3"/><circle class="dm-fill" cx="262.81" cy="59.46" r="3"/><circle class="dm-fill" cx="301.56" cy="31.52" r="3"/><circle class="dm-fill" cx="292.95" cy="45.49" r="3"/><circle class="dm-fill" cx="331.69" cy="23.76" r="3"/><circle class="dm-fill" cx="267.12" cy="56.36" r="3"/><circle class="dm-fill" cx="292.95" cy="34.63" r="3"/><circle class="dm-fill" cx="254.20" cy="56.36" r="3"/><circle class="dm-fill" cx="280.03" cy="39.28" r="3"/><circle class="dm-fill" cx="280.03" cy="50.15" r="3"/><circle class="dm-fill" cx="305.86" cy="28.42" r="3"/><circle class="dm-fill" cx="271.42" cy="50.93" r="3"/><circle class="dm-fill" cx="310.17" cy="40.84" r="3"/><circle class="dm-fill" cx="267.12" cy="49.37" r="3"/><circle class="dm-fill" cx="267.12" cy="33.07" r="3"/><circle class="dm-fill" cx="236.98" cy="61.79" r="3"/><circle class="dm-fill" cx="327.39" cy="19.10" r="3"/><circle class="dm-fill" cx="275.73" cy="68.00" r="3"/><circle class="dm-fill" cx="297.25" cy="17.55" r="3"/><circle class="dm-fill" cx="297.25" cy="25.31" r="3"/></svg><p class="dm-meta">가로축 mm · 세로축 g</p><p class="dm-meta" data-field="asof">공개 자료 · Gorman · Palmer LTER · 단위 g · 기준 2007~2009년</p>
+</section>
+<section class="dm-part dm-bar-rank" data-part-id="comparison" data-part="bar-rank" data-variant="rank-bar" data-name="가로 막대 그래프 · 종별 평균 몸무게" data-slot="3행 5열" data-kept="{}" data-values="{&quot;series&quot;:[{&quot;label&quot;:&quot;Adelie&quot;,&quot;value&quot;:3701},{&quot;label&quot;:&quot;Chinstrap&quot;,&quot;value&quot;:3733},{&quot;label&quot;:&quot;Gentoo&quot;,&quot;value&quot;:5076}],&quot;unit&quot;:&quot;g&quot;,&quot;item&quot;:&quot;comparison&quot;,&quot;label&quot;:&quot;종별 평균 몸무게&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;2007~2009년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gorman · Palmer LTER&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/penguins/&quot;,&quot;license&quot;:&quot;CC0 1.0&quot;,&quot;method&quot;:&quot;344건 중 몸무게와 지느러미 길이가 모두 있는 관측을 분석했습니다. 산점도는 유효 표본의 세 번째마다 한 점씩 표시합니다. 분포와 평균은 유효 표본 전체입니다.&quot;}}" style="grid-column: span 2; grid-row: span 1">
+  <h2 data-field="title">종별 평균 몸무게</h2><ol class="dm-bars"><li><span>Gentoo</span><strong>5,076</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="Gentoo 5,076 g"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="100.00" height="6.00"/></svg></li><li><span>Chinstrap</span><strong>3,733</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="Chinstrap 3,733 g"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="73.54" height="6.00"/></svg></li><li><span>Adelie</span><strong>3,701</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="Adelie 3,701 g"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="72.91" height="6.00"/></svg></li></ol><p class="dm-meta">가로축 단위 g</p><p class="dm-meta" data-field="asof">공개 자료 · Gorman · Palmer LTER · 단위 g · 기준 2007~2009년</p>
+</section>
+<section class="dm-part dm-histogram" data-part-id="extra" data-part="histogram" data-variant="hist-wide" data-name="히스토그램 · 몸무게 분포" data-slot="4행 1열" data-kept="{}" data-values="{&quot;series&quot;:[3750,3800,3250,3450,3650,3625,4675,3475,4250,3300,3700,3200,3800,4400,3700,3450,4500,3325,4200,3400,3600,3800,3950,3800,3800,3550,3200,3150,3950,3250,3900,3300,3900,3325,4150,3950,3550,3300,4650,3150,3900,3100,4400,3000,4600,3425,2975,3450,4150,3500,4300,3450,4050,2900,3700,3550,3800,2850,3750,3150,4400,3600,4050,2850,3950,3350,4100,3050,4450,3600,3900,3550,4150,3700,4250,3700,3900,3550,4000,3200,4700,3800,4200,3350,3550,3800,3500,3950,3600,3550,4300,3400,4450,3300,4300,3700,4350,2900,4100,3725,4725,3075,4250,2925,3550,3750,3900,3175,4775,3825,4600,3200,4275,3900,4075,2900,3775,3350,3325,3150,3500,3450,3875,3050,4000,3275,4300,3050,4000,3325,3500,3500,4475,3425,3900,3175,3975,3400,4250,3400,3475,3050,3725,3000,3650,4250,3475,3450,3750,3700,4000,3500,3900,3650,3525,3725,3950,3250,3750,4150,3700,3800,3775,3700,4050,3575,4050,3300,3700,3450,4400,3600,3400,2900,3800,3300,4150,3400,3800,3700,4550,3200,4300,3350,4100,3600,3900,3850,4800,2700,4500,3950,3650,3550,3500,3675,4450,3400,4300,3250,3675,3325,3950,3600,4050,3350,3450,3250,4050,3800,3525,3950,3650,3650,4000,3400,3775,4100,3775,4500,5700,4450,5700,5400,4550,4800,5200,4400,5150,4650,5550,4650,5850,4200,5850,4150,6300,4800,5350,5700,5000,4400,5050,5000,5100,4100,5650,4600,5550,5250,4700,5050,6050,5150,5400,4950,5250,4350,5350,3950,5700,4300,4750,5550,4900,4200,5400,5100,5300,4850,5300,4400,5000,4900,5050,4300,5000,4450,5550,4200,5300,4400,5650,4700,5700,4650,5800,4700,5550,4750,5000,5100,5200,4700,5800,4600,6000,4750,5950,4625,5450,4725,5350,4750,5600,4600,5300,4875,5550,4950,5400,4750,5650,4850,5200,4925,4875,4625,5250,4850,5600,4975,5500,4725,5500,4700,5500,4575,5500,5000,5950,4650,5500,4375,5850,4875,6000,4925,4850,5750,5200,5400],&quot;unit&quot;:&quot;g&quot;,&quot;item&quot;:&quot;extra&quot;,&quot;label&quot;:&quot;몸무게 분포&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;2007~2009년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;Gorman · Palmer LTER&quot;,&quot;url&quot;:&quot;https://vega.github.io/vega-datasets/datasets/penguins/&quot;,&quot;license&quot;:&quot;CC0 1.0&quot;,&quot;method&quot;:&quot;344건 중 몸무게와 지느러미 길이가 모두 있는 관측을 분석했습니다. 산점도는 유효 표본의 세 번째마다 한 점씩 표시합니다. 분포와 평균은 유효 표본 전체입니다.&quot;}}" style="grid-column: span 6; grid-row: span 1">
+  <h2 data-field="title">몸무게 분포</h2><svg class="dm-chart" viewBox="0 0 360 150" role="img" aria-label="관측값 342개를 5개 구간으로 나눈 히스토그램"><line class="dm-axis" x1="78.00" y1="128.00" x2="348.00" y2="128.00"/><text class="dm-tick" x="72.00" y="132.00" text-anchor="end">0</text><line class="dm-axis" x1="78.00" y1="16.00" x2="348.00" y2="16.00"/><text class="dm-tick" x="72.00" y="20.00" text-anchor="end">124</text><line class="dm-axis" x1="78.00" y1="72.00" x2="348.00" y2="72.00"/><text class="dm-tick" x="72.00" y="76.00" text-anchor="end">62</text><line class="dm-zero" x1="78.00" y1="128.00" x2="348.00" y2="128.00"/><rect class="dm-fill" x="78.00" y="75.61" width="53.00" height="52.39"/><rect class="dm-fill" x="132.00" y="16.00" width="53.00" height="112.00"/><rect class="dm-fill" x="186.00" y="53.03" width="53.00" height="74.97"/><rect class="dm-fill" x="240.00" y="78.32" width="53.00" height="49.68"/><rect class="dm-fill" x="294.00" y="108.13" width="53.00" height="19.87"/></svg><div class="dm-chart-axis"><span>2,700</span><span>6,300</span></div><p class="dm-meta">가로축 g · 세로축 관측 건수</p><p class="dm-meta" data-field="asof">공개 자료 · Gorman · Palmer LTER · 단위 g · 기준 2007~2009년</p>
+</section>
+</main></body></html>

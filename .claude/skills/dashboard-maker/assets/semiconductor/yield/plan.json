@@ -1,0 +1,669 @@
+{
+  "name": "EDS · LOT A17",
+  "purpose": "어떤 웨이퍼에서 불량이 집중됐나?",
+  "viewer": "테스트 엔지니어",
+  "screen": "PC와 모바일",
+  "tables": {
+    "wafer": {
+      "name": "웨이퍼 검사",
+      "grain": "웨이퍼 1장",
+      "asof": "14:00 검사 종료",
+      "columns": [
+        {
+          "key": "wafer",
+          "name": "웨이퍼",
+          "type": "category"
+        },
+        {
+          "key": "tested",
+          "name": "검사",
+          "type": "number",
+          "unit": "개"
+        },
+        {
+          "key": "passed",
+          "name": "양품",
+          "type": "number",
+          "unit": "개"
+        }
+      ],
+      "rows": [
+        [
+          "W01",
+          500,
+          490
+        ],
+        [
+          "W02",
+          500,
+          485
+        ],
+        [
+          "W03",
+          400,
+          360
+        ],
+        [
+          "W04",
+          600,
+          588
+        ]
+      ]
+    },
+    "bin": {
+      "name": "로트 불량 BIN",
+      "grain": "BIN 1종",
+      "asof": "14:00 검사 종료",
+      "columns": [
+        {
+          "key": "bin",
+          "name": "BIN",
+          "type": "category"
+        },
+        {
+          "key": "count",
+          "name": "불량",
+          "type": "number",
+          "unit": "개"
+        }
+      ],
+      "rows": [
+        [
+          "BIN 04",
+          42
+        ],
+        [
+          "BIN 07",
+          23
+        ],
+        [
+          "BIN 12",
+          12
+        ]
+      ]
+    },
+    "zone": {
+      "name": "W03 구역별 불량",
+      "grain": "W03의 구역 1칸",
+      "asof": "14:00 검사 종료",
+      "columns": [
+        {
+          "key": "row",
+          "name": "세로 구역",
+          "type": "category"
+        },
+        {
+          "key": "col",
+          "name": "가로 구역",
+          "type": "category"
+        },
+        {
+          "key": "count",
+          "name": "불량",
+          "type": "number",
+          "unit": "개"
+        }
+      ],
+      "rows": [
+        [
+          "1행",
+          "1열",
+          0
+        ],
+        [
+          "1행",
+          "2열",
+          0
+        ],
+        [
+          "1행",
+          "3열",
+          1
+        ],
+        [
+          "1행",
+          "4열",
+          0
+        ],
+        [
+          "1행",
+          "5열",
+          0
+        ],
+        [
+          "2행",
+          "1열",
+          0
+        ],
+        [
+          "2행",
+          "2열",
+          1
+        ],
+        [
+          "2행",
+          "3열",
+          1
+        ],
+        [
+          "2행",
+          "4열",
+          2
+        ],
+        [
+          "2행",
+          "5열",
+          0
+        ],
+        [
+          "3행",
+          "1열",
+          1
+        ],
+        [
+          "3행",
+          "2열",
+          2
+        ],
+        [
+          "3행",
+          "3열",
+          15
+        ],
+        [
+          "3행",
+          "4열",
+          4
+        ],
+        [
+          "3행",
+          "5열",
+          1
+        ],
+        [
+          "4행",
+          "1열",
+          0
+        ],
+        [
+          "4행",
+          "2열",
+          1
+        ],
+        [
+          "4행",
+          "3열",
+          4
+        ],
+        [
+          "4행",
+          "4열",
+          3
+        ],
+        [
+          "4행",
+          "5열",
+          1
+        ],
+        [
+          "5행",
+          "1열",
+          0
+        ],
+        [
+          "5행",
+          "2열",
+          0
+        ],
+        [
+          "5행",
+          "3열",
+          2
+        ],
+        [
+          "5행",
+          "4열",
+          1
+        ],
+        [
+          "5행",
+          "5열",
+          0
+        ]
+      ]
+    }
+  },
+  "data": {
+    "main": {
+      "name": "로트 수율 · 검사 수 가중",
+      "unit": "%",
+      "shape": "single",
+      "sample": {
+        "value": 96.15
+      },
+      "target": null,
+      "asof": "14:00 검사 종료",
+      "compute": {
+        "table": "wafer",
+        "measure": {
+          "op": "ratio",
+          "blank": "pair",
+          "scale": 100,
+          "num": {
+            "op": "sum",
+            "col": "passed"
+          },
+          "den": {
+            "op": "sum",
+            "col": "tested"
+          }
+        }
+      }
+    },
+    "second": {
+      "name": "불량 다이",
+      "unit": "개",
+      "shape": "single",
+      "sample": {
+        "value": 77
+      },
+      "target": null,
+      "asof": "14:00 검사 종료",
+      "compute": {
+        "table": "bin",
+        "measure": {
+          "op": "sum",
+          "col": "count"
+        }
+      }
+    },
+    "feature": {
+      "name": "W03 · 구역별 불량 수",
+      "unit": "개",
+      "shape": "matrix",
+      "sample": {
+        "matrix": [
+          [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            2,
+            0
+          ],
+          [
+            1,
+            2,
+            15,
+            4,
+            1
+          ],
+          [
+            0,
+            1,
+            4,
+            3,
+            1
+          ],
+          [
+            0,
+            0,
+            2,
+            1,
+            0
+          ]
+        ]
+      },
+      "target": null,
+      "asof": "14:00 검사 종료",
+      "compute": {
+        "table": "zone",
+        "by": "row",
+        "across": "col",
+        "measure": {
+          "op": "sum",
+          "col": "count"
+        }
+      }
+    },
+    "comparison": {
+      "name": "웨이퍼별 수율",
+      "unit": "%",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "W01",
+            "value": 98
+          },
+          {
+            "label": "W02",
+            "value": 97
+          },
+          {
+            "label": "W03",
+            "value": 90
+          },
+          {
+            "label": "W04",
+            "value": 98
+          }
+        ]
+      },
+      "target": null,
+      "asof": "14:00 검사 종료",
+      "compute": {
+        "table": "wafer",
+        "by": "wafer",
+        "measure": {
+          "op": "ratio",
+          "blank": "pair",
+          "scale": 100,
+          "num": {
+            "op": "sum",
+            "col": "passed"
+          },
+          "den": {
+            "op": "sum",
+            "col": "tested"
+          }
+        }
+      }
+    },
+    "extra": {
+      "name": "로트 불량 BIN",
+      "unit": "개",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "BIN 04",
+            "value": 42
+          },
+          {
+            "label": "BIN 07",
+            "value": 23
+          },
+          {
+            "label": "BIN 12",
+            "value": 12
+          }
+        ]
+      },
+      "target": null,
+      "asof": "14:00 검사 종료",
+      "compute": {
+        "table": "bin",
+        "by": "bin",
+        "measure": {
+          "op": "sum",
+          "col": "count"
+        }
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "로트 전체 수율",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "로트 수율 · 검사 수 가중부터 확인합니다.",
+      "good": "로트 전체 수율",
+      "tradeoff": "상세 데이터는 아래에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "EDS · LOT A17"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "로트 수율 · 검사 수 가중 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "불량 다이 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "heatmap",
+          "variant": "heat-density",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "W03 · 구역별 불량 수 · 어느 구역에 높은 값이 몰리는지 살필 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "웨이퍼별 수율 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "로트 불량 BIN · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "W03 구역별 불량",
+      "layout": "wall",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "W03 · 구역별 불량 수부터 확인합니다.",
+      "good": "W03 구역별 불량",
+      "tradeoff": "요약 수치는 하단에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "EDS · LOT A17"
+        },
+        {
+          "id": "feature",
+          "kind": "heatmap",
+          "variant": "heat-density",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "W03 · 구역별 불량 수 · 어느 구역에 높은 값이 몰리는지 살필 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "로트 불량 BIN · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "comparison",
+          "reason": "웨이퍼별 수율 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "main",
+          "reason": "로트 수율 · 검사 수 가중 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "second",
+          "reason": "불량 다이 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "웨이퍼 간 편차",
+      "layout": "issues",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "웨이퍼별 수율부터 확인합니다.",
+      "good": "웨이퍼 간 편차",
+      "tradeoff": "W03 · 구역별 불량 수은 하단에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "EDS · LOT A17"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "웨이퍼별 수율 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "로트 수율 · 검사 수 가중 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "로트 불량 BIN · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "불량 다이 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "heatmap",
+          "variant": "heat-density",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "feature",
+          "reason": "W03 · 구역별 불량 수 · 어느 구역에 높은 값이 몰리는지 살필 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "어떤 웨이퍼에서 불량이 집중됐나?",
+    "character": "교대 인수인계용 요약",
+    "world": "EDS · LOT A17",
+    "moments": "로트 전체 수율 · W03 구역별 불량",
+    "signature": "단위와 관측 구간을 수치 옆에 표시"
+  }
+}

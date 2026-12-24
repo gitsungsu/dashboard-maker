@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>공유 자전거 수요</title>
+<style id="dm-parts-css">
+
+:root { color-scheme: light dark; --dm-bg: light-dark(#f1f4f6,#171c21); --dm-surface: light-dark(#fff,#22292f); --dm-ink: light-dark(#1c2930,#e7edf0); --dm-muted: light-dark(#526872,#aab9c0); --dm-border: light-dark(#d6e0e5,#3d4a53); --dm-accent: light-dark(#12766c,#6ddbc8); }
+.dm-part { box-sizing: border-box; min-width: 0; margin: 0; padding: 20px; border: 1px solid var(--dm-border); border-radius: 12px; background: var(--dm-surface); color: var(--dm-ink); font-family: "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-part h1,.dm-part h2,.dm-part p { margin: 0; }
+.dm-part h1 { font-size: 1.75em; letter-spacing: -.04em; }
+.dm-part h2 { font-size: 1em; }
+.dm-part .dm-meta { margin-top: 8px; color: var(--dm-muted); font-size: .8em; }
+.dm-part .dm-value { margin: 8px 0; font-size: 2em; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.dm-value small { margin-left: 4px; font-size: .5em; }
+.dm-delta { color: var(--dm-accent); font-size: .9em; }
+.dm-inline .dm-value { display: inline-block; margin-right: 12px; }
+.dm-chart { display: block; width: 100%; margin-top: 12px; }
+.dm-spark .dm-chart { max-height: 44px; }
+.dm-axis { stroke: var(--dm-border); }
+.dm-line { fill: none; stroke: var(--dm-accent); stroke-width: 2.5px; stroke-linejoin: round; }
+.dm-fill,.dm-area { fill: var(--dm-accent); }
+.dm-area { opacity: .18; }
+.dm-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .88em; }
+.dm-table th,.dm-table td { padding: 8px 4px; border-bottom: 1px solid var(--dm-border); text-align: left; }
+.dm-table th[scope="col"]:last-child,.dm-table td { text-align: right; }
+.dm-striped tbody tr:nth-child(odd) { background: var(--dm-bg); }
+.dm-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.dm-list li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--dm-border); }
+.dm-comfort li { margin: 4px 0; padding: 8px; background: var(--dm-bg); border-radius: 4px; border: 0; }
+.dm-header-rule { border-left: 4px solid var(--dm-accent); }
+.dm-empty { margin-top: 12px !important; color: var(--dm-muted); }
+
+:root {
+  --dm-neutral: light-dark(#d4e0e3,#42535d);
+  --dm-neutral-deep: light-dark(#627680,#9aabb4);
+  --dm-accent-ink: light-dark(#fff,#16252a);
+}
+.dm-part { font-variant-numeric: tabular-nums; }
+.dm-part .dm-tag,.dm-part [aria-current=page] { color: var(--dm-ink); }
+.dm-part input,.dm-part select,.dm-part button { max-inline-size: 100%; }
+.dm-control { box-sizing: border-box; border: 1px solid var(--dm-border); padding: 4px 8px; border-radius: 8px; background: var(--dm-bg); color: var(--dm-ink); font: inherit; }
+.dm-control:focus-visible,.dm-scroll:focus-visible,summary:focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }
+.dm-header-rule:is(header) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.dm-menu,.dm-choices,.dm-bars,.dm-stack,.dm-records { margin: 8px 0 0; padding: 0; list-style: none; }
+.dm-menu { display: grid; gap: 4px; }
+.dm-menu li { padding: 4px 8px; border-radius: 4px; }
+.dm-menu [aria-current] { background: var(--dm-bg); border-inline-start: 2px solid var(--dm-accent); }
+.dm-choices,.dm-message { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.dm-message { justify-content: space-between; }
+.dm-choices label,.dm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.dm-search input { flex: 1 1 120px; min-width: 0; }
+.dm-tabline,.dm-breadcrumb .dm-choices { margin-top: 0; }
+.dm-tabline li { padding: 4px 8px; border-block-end: 2px solid transparent; }
+.dm-tabline [aria-current] { border-color: var(--dm-accent); }
+.dm-crumb li + li::before { content: "/"; margin-inline-end: 8px; color: var(--dm-muted); }
+.dm-back { color: var(--dm-muted); }
+.dm-tag { display: inline-block; padding: 4px 8px; border-radius: 4px; background: var(--dm-bg); }
+.dm-status::before { content: ""; display: inline-block; margin-inline-end: 8px; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--dm-accent); }
+.dm-empty-state button,.dm-error-state button,.dm-error-state details { margin-top: 8px; }
+.dm-skeleton { display: flex; gap: 8px; margin-top: 12px; }
+.dm-skeleton-list { flex-direction: column; }
+.dm-skeleton span { display: block; background: var(--dm-neutral); border-radius: 4px; }
+.dm-skeleton-list span { block-size: 12px; inline-size: 100%; }
+.dm-skeleton-list span:nth-child(2) { inline-size: 76%; }
+.dm-skeleton-list span:nth-child(3) { inline-size: 60%; }
+.dm-skeleton-chart { align-items: end; }
+.dm-skeleton-chart span { flex: 1; block-size: 44px; }
+.dm-skeleton-chart span:nth-child(even) { block-size: 68px; }
+.dm-skeleton-chart span:last-child { block-size: 88px; }
+.dm-scroll { overflow: auto; max-inline-size: 100%; }
+.dm-tabular .dm-table,.dm-striped .dm-table { min-inline-size: 240px; }
+.dm-table thead { color: var(--dm-muted); }
+.dm-striped .dm-table td:first-child { text-align: left; color: var(--dm-muted); }
+.dm-comfort .dm-list li { display: grid; gap: 4px; }
+.dm-list li > *, .dm-records li > * { min-inline-size: 0; }
+.dm-list li strong { flex-shrink: 1; max-inline-size: 55%; text-align: end; }
+.dm-comfort .dm-list li > strong { max-inline-size: 100%; }
+.dm-list.dm-rank-number { list-style: decimal; padding-inline-start: 24px; }
+.dm-rank-number li { display: list-item; }
+.dm-rank-number strong { margin-inline-start: 8px; }
+.dm-rank-reading li { justify-content: start; }
+.dm-rank-reading li strong { text-align: start; }
+.dm-bars li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 4px 8px; padding-block: 4px; }
+.dm-bars .dm-chart { grid-column: 1 / -1; }
+.dm-bars small,.dm-keys { color: var(--dm-muted); }
+.dm-bars .dm-chart,.dm-stack .dm-chart { margin-top: 0; height: 16px; overflow: visible; }
+.dm-stack li { border-bottom: 1px solid var(--dm-border); padding: 8px 0; }
+.dm-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85em; }
+.dm-timeline li { display: grid; gap: 4px; }
+.dm-timeline li > span { color: var(--dm-muted); }
+.dm-records { display: grid; gap: 8px; }
+.dm-records:is(dl) { grid-template-columns: repeat(auto-fit,minmax(min(100%,104px),1fr)); }
+.dm-records dt { color: var(--dm-muted); }
+.dm-records dd { margin: 0; font-size: 1.25em; font-weight: 600; }
+.dm-records dd.dm-meta { margin-top: 4px; font-size: .8em; font-weight: 400; }
+.dm-records li { display: flex; gap: 12px; padding-block: 4px; align-items: baseline; border-block-end: 1px solid var(--dm-border); }
+.dm-log-detail li { justify-content: space-between; }
+.dm-records li p { margin-top: 4px; }
+.dm-chart-axis { display: flex; justify-content: space-between; gap: 12px; margin-inline-start: 20%; color: var(--dm-muted); font-size: .8em; }
+.dm-chart-axis span { min-width: 0; }
+.dm-chart-axis span:last-child { text-align: end; }
+.dm-tick { font-size: 12px; font-family: system-ui,sans-serif; fill: var(--dm-muted); }
+.dm-axis,.dm-zero,.dm-centerline,.dm-limit { vector-effect: non-scaling-stroke; }
+.dm-zero,.dm-centerline { stroke: var(--dm-muted); }
+.dm-limit { stroke: var(--dm-muted); stroke-dasharray: 4 4; }
+.dm-neutral { fill: var(--dm-neutral); }
+.dm-meter { max-inline-size: 200px; }
+.dm-meter-track,.dm-meter-line { fill: none; stroke-width: 8; stroke: var(--dm-neutral); }
+.dm-meter-line { stroke: var(--dm-accent); }
+.dm-donut-layout { display: grid; grid-template-columns: minmax(72px, 140px) minmax(0,1fr); gap: 12px; align-items: start; }
+.dm-donut-layout .dm-list { margin-top: 4px; }
+.dm-donut-layout .dm-tick { fill: var(--dm-ink); }
+.dm-ring { stroke-width: 18; fill: none; }
+.dm-series-1 { --series: var(--dm-accent); }
+.dm-series-2 { --series: var(--dm-neutral-deep); }
+.dm-series-3 { --series: var(--dm-neutral); }
+.dm-series-4 { --series: var(--dm-border); }
+.dm-ring { stroke: var(--series); }
+.dm-band { fill: var(--series); stroke: var(--dm-surface); stroke-width: .4; }
+.dm-heat-0 { fill: var(--dm-bg); }
+.dm-heat-1 { fill: var(--dm-neutral); }
+.dm-heat-2 { fill: var(--dm-neutral-deep); }
+.dm-heat-3 { fill: var(--dm-accent); }
+.dm-heat-label { fill: var(--dm-ink); font-size: 12px; }
+.dm-fill + .dm-heat-label { fill: var(--dm-accent-ink); }
+.dm-heatmap details { margin-top: 8px; color: var(--dm-ink); }
+.dm-gallery { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.5 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-gallery main { max-width: 1200px; margin: auto; padding: 24px; }
+.dm-gallery main > header { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+.dm-gallery main > header h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.25rem); }
+.dm-gallery main > section { margin-top: 32px; }
+.dm-gallery main > section > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--dm-border); }
+.dm-gallery main > section > section { margin-top: 20px; }
+.dm-gallery h3,.dm-gallery h4 { margin: 0; font-weight: 600; }
+.dm-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 12px; margin-top: 8px; }
+.dm-gallery-grid > div { display: grid; align-content: start; min-width: 0; }
+.dm-gallery-grid > div > p { margin: 4px 0 8px; color: var(--dm-muted); font-size: .875em; }
+.dm-gallery-note { color: var(--dm-muted); }
+@media (max-width: 480px) {
+  .dm-gallery main { padding: 12px; }
+  .dm-part { padding: 12px; }
+}
+
+.dm-divider { stroke: var(--dm-surface); stroke-width: 1.25; }
+
+.dm-rank-mark { stroke: var(--dm-accent); stroke-width: 6px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dm-bullet .dm-chart { max-height: 40px; }
+
+.dm-band-marks { position: relative; block-size: 20px; color: var(--dm-muted); font-size: .75em; }
+.dm-band-marks span { position: absolute; inset-inline-start: var(--dm-mark); transform: translateX(-50%); }
+
+</style>
+<style>
+
+:root { --dm-bg: light-dark(#f1f4f6,#171c21); --dm-surface: light-dark(#ffffff,#22292f); --dm-ink: light-dark(#1c2930,#e7edf0); --dm-muted: light-dark(#526872,#aab9c0); --dm-border: light-dark(#d6e0e5,#3d4a53); --dm-accent: light-dark(#12766c,#6ddbc8); --dm-accent-ink: light-dark(#ffffff,#16252a); }
+body { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.55 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+main { box-sizing: border-box; max-width: 1440px; margin: auto; padding: 20px; display: grid; gap: 16px;
+  grid-template-columns: repeat(6,minmax(0,1fr)); grid-auto-rows: minmax(88px,auto); }
+main > .dm-part { font-family: inherit; line-height: inherit; padding: 20px; border-radius: 12px; }
+.dm-part h1 { font-size: 28px; letter-spacing: -.02em; text-wrap: balance; }
+.dm-part .dm-value { font-size: 32px; }
+.dm-part .dm-meta { font-size: 12px; }
+.dm-trend > .dm-chart { max-width: 720px; margin-inline: auto; }
+.dm-trend > .dm-chart-axis { box-sizing: border-box; width: min(100%,720px); margin-inline: auto; padding-inline-start: min(20%,144px); }
+.dm-control, summary { min-height: 24px; }
+@media (max-width: 720px) {
+  main { padding: 12px; gap: 12px; grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; }
+  main > [data-part-id] { grid-column: auto !important; grid-row: auto !important; padding: 16px; }
+  .dm-part h1 { font-size: 24px; }
+}
+</style>
+<script id="dm-project" type="application/json">{"name": "공유 자전거 수요", "purpose": "어느 달과 요일에 대여 수요가 높았나요?", "viewer": "배차 담당자", "screen": "PC와 모바일", "direction": {"product": "어느 달과 요일에 대여 수요가 높았나요?", "character": "간결하고 차분한 보고 화면", "world": "공유 자전거 수요", "moments": "연간 대여 · 월별 대여 건수", "signature": "같은 단위의 값은 같은 축에 정렬"}, "design": {"name": "핵심 지표", "layout": "numbers", "mood": "cool", "density": "standard"}, "baseline": {"title": {"hash": "d5bc841a4d5371d373efa92734b0b39cb1f99366c344619e33541a89dfbcb9ee", "reason": "공유 자전거 수요", "order": 0}, "main": {"hash": "3f17ee38f341ab9b05039166e67edb5d07ac2f24dae8fade9c968cc1921fe97a", "reason": "연간 대여 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요.", "order": 1}, "second": {"hash": "c2c38e5785075d38815bef1b84d34a91b20580018c503bcc1d041d2b912a0856", "reason": "하루 평균 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요.", "order": 2}, "feature": {"hash": "db929cf1ead21977c76b4ecf82277916cd7eeacd15232440e76ef5bb155ad173", "reason": "월별 대여 건수 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요.", "order": 3}, "comparison": {"hash": "03e5e7a4c6bf3bb3004fa5873711d1105f08c518afcfdafa0d8bf540da63bb1f", "reason": "요일별 하루 평균 · 항목별 크기를 막대 길이로 비교할 때 골라요.", "order": 4}, "extra": {"hash": "f63a486a7f57f81d26508f91d9e939157c853601ea826a0fac99d6177c4e8fa1", "reason": "회원별 분기 대여량 · 항목별 전체 크기와 구성을 함께 볼 때 골라요.", "order": 5}}}</script>
+</head>
+<body><main data-columns="6">
+<header class="dm-part dm-header-rule" data-part-id="title" data-part="header" data-variant="rule" data-name="헤더 / 툴바" data-slot="1행 1열" data-kept="{}" data-values="{}" style="grid-column: span 6; grid-row: span 1">
+  <h1 data-field="title">공유 자전거 수요</h1><p class="dm-meta" data-field="asof">공개 자료 · 단위 항목별 표시 · 기준 2012년</p>
+</header>
+<article class="dm-part dm-kpi" data-part-id="main" data-part="kpi" data-variant="basic" data-name="KPI 카드 · 연간 대여" data-slot="2행 1열" data-kept="{}" data-values="{&quot;value&quot;:2049576,&quot;unit&quot;:&quot;건&quot;,&quot;item&quot;:&quot;main&quot;,&quot;label&quot;:&quot;연간 대여&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;2012년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;UCI · H. Fanaee-T&quot;,&quot;url&quot;:&quot;https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다.&quot;}}" style="grid-column: span 3; grid-row: span 1">
+  <h2 data-field="title">연간 대여</h2><p class="dm-value"><strong data-field="value">2,049,576</strong><small data-field="unit">건</small></p><span class="dm-delta" data-field="delta"></span><p class="dm-meta" data-field="asof">공개 자료 · UCI · H. Fanaee-T · 단위 건 · 기준 2012년</p>
+</article>
+<article class="dm-part dm-inline" data-part-id="second" data-part="kpi" data-variant="inline" data-name="KPI 카드 · 하루 평균" data-slot="2행 4열" data-kept="{}" data-values="{&quot;value&quot;:5600,&quot;unit&quot;:&quot;건&quot;,&quot;item&quot;:&quot;second&quot;,&quot;label&quot;:&quot;하루 평균&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;2012년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;UCI · H. Fanaee-T&quot;,&quot;url&quot;:&quot;https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다.&quot;}}" style="grid-column: span 3; grid-row: span 1">
+  <h2 data-field="title">하루 평균</h2><div><span class="dm-value"><strong data-field="value">5,600</strong><small data-field="unit">건</small></span><span class="dm-delta" data-field="delta"></span></div><p class="dm-meta" data-field="asof">공개 자료 · UCI · H. Fanaee-T · 단위 건 · 기준 2012년</p>
+</article>
+<section class="dm-part dm-trend" data-part-id="feature" data-part="trend" data-variant="line" data-name="추세 그래프 · 월별 대여 건수" data-slot="3행 1열" data-kept="{}" data-values="{&quot;series&quot;:[{&quot;label&quot;:&quot;1월&quot;,&quot;value&quot;:96744},{&quot;label&quot;:&quot;2월&quot;,&quot;value&quot;:103137},{&quot;label&quot;:&quot;3월&quot;,&quot;value&quot;:164875},{&quot;label&quot;:&quot;4월&quot;,&quot;value&quot;:174224},{&quot;label&quot;:&quot;5월&quot;,&quot;value&quot;:195865},{&quot;label&quot;:&quot;6월&quot;,&quot;value&quot;:202830},{&quot;label&quot;:&quot;7월&quot;,&quot;value&quot;:203607},{&quot;label&quot;:&quot;8월&quot;,&quot;value&quot;:214503},{&quot;label&quot;:&quot;9월&quot;,&quot;value&quot;:218573},{&quot;label&quot;:&quot;10월&quot;,&quot;value&quot;:198841},{&quot;label&quot;:&quot;11월&quot;,&quot;value&quot;:152664},{&quot;label&quot;:&quot;12월&quot;,&quot;value&quot;:123713}],&quot;unit&quot;:&quot;건&quot;,&quot;item&quot;:&quot;feature&quot;,&quot;label&quot;:&quot;월별 대여 건수&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;2012년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;UCI · H. Fanaee-T&quot;,&quot;url&quot;:&quot;https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다.&quot;}}" style="grid-column: span 4; grid-row: span 1">
+  <h2 data-field="title">월별 대여 건수</h2><svg class="dm-chart" viewBox="0 0 360 150" role="img" aria-label="12개 구간에서 값 12개를 표시한 그래프, 최소 96,744, 최대 218,573, 단위 건"><line class="dm-axis" x1="78.00" y1="128.00" x2="348.00" y2="128.00"/><text class="dm-tick" x="72.00" y="132.00" text-anchor="end">96,744</text><line class="dm-axis" x1="78.00" y1="16.00" x2="348.00" y2="16.00"/><text class="dm-tick" x="72.00" y="20.00" text-anchor="end">218,573</text><line class="dm-axis" x1="78.00" y1="72.00" x2="348.00" y2="72.00"/><text class="dm-tick" x="72.00" y="76.00" text-anchor="end">157,658.5</text><polyline class="dm-line" points="89.17,128.00 111.50,122.12 133.83,65.37 156.17,56.77 178.50,36.88 200.83,30.47 223.17,29.76 245.50,19.74 267.83,16.00 290.17,34.14 312.50,76.59 334.83,103.21"/><circle class="dm-fill" cx="89.17" cy="128.00" r="3"/><circle class="dm-fill" cx="111.50" cy="122.12" r="3"/><circle class="dm-fill" cx="133.83" cy="65.37" r="3"/><circle class="dm-fill" cx="156.17" cy="56.77" r="3"/><circle class="dm-fill" cx="178.50" cy="36.88" r="3"/><circle class="dm-fill" cx="200.83" cy="30.47" r="3"/><circle class="dm-fill" cx="223.17" cy="29.76" r="3"/><circle class="dm-fill" cx="245.50" cy="19.74" r="3"/><circle class="dm-fill" cx="267.83" cy="16.00" r="3"/><circle class="dm-fill" cx="290.17" cy="34.14" r="3"/><circle class="dm-fill" cx="312.50" cy="76.59" r="3"/><circle class="dm-fill" cx="334.83" cy="103.21" r="3"/></svg><div class="dm-chart-axis"><span>1월</span><span>12월</span></div><p class="dm-meta">세로축 단위 건</p><p class="dm-meta" data-field="asof">공개 자료 · UCI · H. Fanaee-T · 단위 건 · 기준 2012년</p>
+</section>
+<section class="dm-part dm-bar-rank" data-part-id="comparison" data-part="bar-rank" data-variant="rank-bar" data-name="가로 막대 그래프 · 요일별 하루 평균" data-slot="3행 5열" data-kept="{}" data-values="{&quot;series&quot;:[{&quot;label&quot;:&quot;일&quot;,&quot;value&quot;:5037},{&quot;label&quot;:&quot;월&quot;,&quot;value&quot;:5194},{&quot;label&quot;:&quot;화&quot;,&quot;value&quot;:5553},{&quot;label&quot;:&quot;수&quot;,&quot;value&quot;:5844},{&quot;label&quot;:&quot;목&quot;,&quot;value&quot;:5978},{&quot;label&quot;:&quot;금&quot;,&quot;value&quot;:5880},{&quot;label&quot;:&quot;토&quot;,&quot;value&quot;:5732}],&quot;unit&quot;:&quot;건&quot;,&quot;item&quot;:&quot;comparison&quot;,&quot;label&quot;:&quot;요일별 하루 평균&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;2012년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;UCI · H. Fanaee-T&quot;,&quot;url&quot;:&quot;https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다.&quot;}}" style="grid-column: span 2; grid-row: span 1">
+  <h2 data-field="title">요일별 하루 평균</h2><ol class="dm-bars"><li><span>목</span><strong>5,978</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="목 5,978 건"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="100.00" height="6.00"/></svg></li><li><span>금</span><strong>5,880</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="금 5,880 건"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="98.36" height="6.00"/></svg></li><li><span>수</span><strong>5,844</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="수 5,844 건"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="97.76" height="6.00"/></svg></li><li><span>토</span><strong>5,732</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="토 5,732 건"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="95.88" height="6.00"/></svg></li><li><span>화</span><strong>5,553</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="화 5,553 건"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="92.89" height="6.00"/></svg></li><li><span>월</span><strong>5,194</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="월 5,194 건"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="86.89" height="6.00"/></svg></li><li><span>일</span><strong>5,037</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="일 5,037 건"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="84.26" height="6.00"/></svg></li></ol><p class="dm-meta">가로축 단위 건</p><p class="dm-meta" data-field="asof">공개 자료 · UCI · H. Fanaee-T · 단위 건 · 기준 2012년</p>
+</section>
+<section class="dm-part dm-stacked-bar" data-part-id="extra" data-part="stacked-bar" data-variant="stack-total" data-name="누적 막대 차트 · 회원별 분기 대여량" data-slot="4행 1열" data-kept="{}" data-values="{&quot;rows&quot;:[{&quot;label&quot;:&quot;1분기&quot;,&quot;segments&quot;:{&quot;회원&quot;:315448,&quot;비회원&quot;:49308}},{&quot;label&quot;:&quot;2분기&quot;,&quot;segments&quot;:{&quot;회원&quot;:446934,&quot;비회원&quot;:125985}},{&quot;label&quot;:&quot;3분기&quot;,&quot;segments&quot;:{&quot;회원&quot;:508003,&quot;비회원&quot;:128680}},{&quot;label&quot;:&quot;4분기&quot;,&quot;segments&quot;:{&quot;회원&quot;:406426,&quot;비회원&quot;:68792}}],&quot;unit&quot;:&quot;건&quot;,&quot;item&quot;:&quot;extra&quot;,&quot;label&quot;:&quot;회원별 분기 대여량&quot;,&quot;shape&quot;:&quot;rows&quot;,&quot;asof&quot;:&quot;2012년&quot;,&quot;fake&quot;:false,&quot;source&quot;:{&quot;name&quot;:&quot;UCI · H. Fanaee-T&quot;,&quot;url&quot;:&quot;https://archive.ics.uci.edu/dataset/275/bike-sharing-dataset&quot;,&quot;license&quot;:&quot;CC BY 4.0&quot;,&quot;method&quot;:&quot;Bike Sharing의 2012년 일별 합계를 사용했습니다. 요일은 일요일부터 집계하고 분기별 회원과 비회원 대여량을 합산했습니다.&quot;}}" style="grid-column: span 6; grid-row: span 1">
+  <h2 data-field="title">회원별 분기 대여량</h2><ol class="dm-stack"><li><strong>1분기</strong><svg class="dm-chart" viewBox="0 0 100 14" role="img" preserveAspectRatio="none" aria-label="1분기의 항목별 구성 막대"><rect class="dm-band dm-series-1" x="1.00" y="2.00" width="48.55" height="10.00"/><rect class="dm-band dm-series-2" x="49.55" y="2.00" width="7.59" height="10.00"/><line class="dm-zero" x1="1.00" y1="0.00" x2="1.00" y2="14.00"/></svg><div class="dm-band-marks" aria-hidden="true"><span style="--dm-mark:25.28%">1</span></div><div class="dm-keys"><span>1. 회원 315,448</span><span>2. 비회원 49,308</span></div></li><li><strong>2분기</strong><svg class="dm-chart" viewBox="0 0 100 14" role="img" preserveAspectRatio="none" aria-label="2분기의 항목별 구성 막대"><rect class="dm-band dm-series-1" x="1.00" y="2.00" width="68.79" height="10.00"/><rect class="dm-band dm-series-2" x="69.79" y="2.00" width="19.39" height="10.00"/><line class="dm-zero" x1="1.00" y1="0.00" x2="1.00" y2="14.00"/></svg><div class="dm-band-marks" aria-hidden="true"><span style="--dm-mark:35.40%">1</span><span style="--dm-mark:79.49%">2</span></div><div class="dm-keys"><span>1. 회원 446,934</span><span>2. 비회원 125,985</span></div></li><li><strong>3분기</strong><svg class="dm-chart" viewBox="0 0 100 14" role="img" preserveAspectRatio="none" aria-label="3분기의 항목별 구성 막대"><rect class="dm-band dm-series-1" x="1.00" y="2.00" width="78.19" height="10.00"/><rect class="dm-band dm-series-2" x="79.19" y="2.00" width="19.81" height="10.00"/><line class="dm-zero" x1="1.00" y1="0.00" x2="1.00" y2="14.00"/></svg><div class="dm-band-marks" aria-hidden="true"><span style="--dm-mark:40.10%">1</span><span style="--dm-mark:89.10%">2</span></div><div class="dm-keys"><span>1. 회원 508,003</span><span>2. 비회원 128,680</span></div></li><li><strong>4분기</strong><svg class="dm-chart" viewBox="0 0 100 14" role="img" preserveAspectRatio="none" aria-label="4분기의 항목별 구성 막대"><rect class="dm-band dm-series-1" x="1.00" y="2.00" width="62.56" height="10.00"/><rect class="dm-band dm-series-2" x="63.56" y="2.00" width="10.59" height="10.00"/><line class="dm-zero" x1="1.00" y1="0.00" x2="1.00" y2="14.00"/></svg><div class="dm-band-marks" aria-hidden="true"><span style="--dm-mark:32.28%">1</span></div><div class="dm-keys"><span>1. 회원 406,426</span><span>2. 비회원 68,792</span></div></li></ol><p class="dm-meta">가로축 건</p><p class="dm-meta" data-field="asof">공개 자료 · UCI · H. Fanaee-T · 단위 건 · 기준 2012년</p>
+</section>
+</main></body></html>

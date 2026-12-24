@@ -1,0 +1,594 @@
+{
+  "name": "ETCH-03 · 주간 교대",
+  "purpose": "어느 시간에 RUN이 줄었나?",
+  "viewer": "장비 엔지니어",
+  "screen": "PC와 모바일",
+  "tables": {
+    "state": {
+      "name": "상태 구간",
+      "grain": "이어진 상태 1구간",
+      "asof": "06:00–14:00",
+      "columns": [
+        {
+          "key": "state",
+          "name": "상태",
+          "type": "category"
+        },
+        {
+          "key": "start",
+          "name": "시작",
+          "type": "number",
+          "unit": "분"
+        },
+        {
+          "key": "end",
+          "name": "끝",
+          "type": "number",
+          "unit": "분"
+        },
+        {
+          "key": "minutes",
+          "name": "길이",
+          "type": "number",
+          "unit": "분"
+        }
+      ],
+      "rows": [
+        [
+          "RUN",
+          0,
+          150,
+          150
+        ],
+        [
+          "FAULT",
+          150,
+          180,
+          30
+        ],
+        [
+          "RUN",
+          180,
+          240,
+          60
+        ],
+        [
+          "PM",
+          240,
+          300,
+          60
+        ],
+        [
+          "RUN",
+          300,
+          480,
+          180
+        ]
+      ]
+    },
+    "alarm": {
+      "name": "경보",
+      "grain": "경보 유형 1종",
+      "asof": "06:00–14:00",
+      "columns": [
+        {
+          "key": "type",
+          "name": "유형",
+          "type": "category"
+        },
+        {
+          "key": "count",
+          "name": "건수",
+          "type": "number",
+          "unit": "건"
+        }
+      ],
+      "rows": [
+        [
+          "RF Match",
+          4
+        ],
+        [
+          "Vacuum",
+          2
+        ],
+        [
+          "Cooling",
+          1
+        ]
+      ]
+    },
+    "hourly": {
+      "name": "시간당 RUN",
+      "grain": "1시간 구간. 상태 구간 표의 RUN을 매시 정각으로 나눠 미리 계산",
+      "asof": "06:00–14:00",
+      "columns": [
+        {
+          "key": "hour",
+          "name": "시각",
+          "type": "time"
+        },
+        {
+          "key": "run",
+          "name": "RUN",
+          "type": "number",
+          "unit": "분"
+        }
+      ],
+      "rows": [
+        [
+          "06:00",
+          60
+        ],
+        [
+          "07:00",
+          60
+        ],
+        [
+          "08:00",
+          30
+        ],
+        [
+          "09:00",
+          60
+        ],
+        [
+          "10:00",
+          0
+        ],
+        [
+          "11:00",
+          60
+        ],
+        [
+          "12:00",
+          60
+        ],
+        [
+          "13:00",
+          60
+        ]
+      ]
+    }
+  },
+  "data": {
+    "main": {
+      "name": "RUN 비율 · 교대 전체 기준",
+      "unit": "%",
+      "shape": "single",
+      "sample": {
+        "value": 81.25
+      },
+      "target": 85,
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "state",
+        "measure": {
+          "op": "ratio",
+          "scale": 100,
+          "num": {
+            "op": "sum",
+            "col": "minutes",
+            "where": [
+              [
+                "state",
+                "=",
+                "RUN"
+              ]
+            ]
+          },
+          "den": {
+            "op": "sum",
+            "col": "minutes"
+          }
+        }
+      }
+    },
+    "second": {
+      "name": "비가동 · PM 포함",
+      "unit": "분",
+      "shape": "single",
+      "sample": {
+        "value": 90
+      },
+      "target": null,
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "state",
+        "where": [
+          [
+            "state",
+            "!=",
+            "RUN"
+          ]
+        ],
+        "measure": {
+          "op": "sum",
+          "col": "minutes"
+        }
+      }
+    },
+    "feature": {
+      "name": "06시부터 경과 시간",
+      "unit": "분",
+      "shape": "events",
+      "sample": {
+        "events": [
+          {
+            "start": 0,
+            "end": 150,
+            "label": "RUN"
+          },
+          {
+            "start": 150,
+            "end": 180,
+            "label": "FAULT"
+          },
+          {
+            "start": 180,
+            "end": 240,
+            "label": "RUN"
+          },
+          {
+            "start": 240,
+            "end": 300,
+            "label": "PM"
+          },
+          {
+            "start": 300,
+            "end": 480,
+            "label": "RUN"
+          }
+        ]
+      },
+      "target": null,
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "state",
+        "start": "start",
+        "end": "end",
+        "label": "state"
+      }
+    },
+    "comparison": {
+      "name": "유형별 경보",
+      "unit": "건",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "RF Match",
+            "value": 4
+          },
+          {
+            "label": "Vacuum",
+            "value": 2
+          },
+          {
+            "label": "Cooling",
+            "value": 1
+          }
+        ]
+      },
+      "target": null,
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "alarm",
+        "by": "type",
+        "measure": {
+          "op": "sum",
+          "col": "count"
+        }
+      }
+    },
+    "extra": {
+      "name": "시간당 RUN",
+      "unit": "분",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "06:00",
+            "value": 60
+          },
+          {
+            "label": "07:00",
+            "value": 60
+          },
+          {
+            "label": "08:00",
+            "value": 30
+          },
+          {
+            "label": "09:00",
+            "value": 60
+          },
+          {
+            "label": "10:00",
+            "value": 0
+          },
+          {
+            "label": "11:00",
+            "value": 60
+          },
+          {
+            "label": "12:00",
+            "value": 60
+          },
+          {
+            "label": "13:00",
+            "value": 60
+          }
+        ]
+      },
+      "target": null,
+      "asof": "06:00–14:00",
+      "compute": {
+        "table": "hourly",
+        "by": "hour",
+        "measure": {
+          "op": "sum",
+          "col": "run"
+        }
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "목표 대비 가동률",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "RUN 비율 · 교대 전체 기준부터 확인합니다.",
+      "good": "목표 대비 가동률",
+      "tradeoff": "상세 데이터는 아래에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "ETCH-03 · 주간 교대"
+        },
+        {
+          "id": "main",
+          "kind": "bullet",
+          "variant": "bullet-target",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "RUN 비율 · 교대 전체 기준 · 실적을 목표선과 바로 비교할 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "비가동 · PM 포함 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "state-timeline",
+          "variant": "timeline-list",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "06시부터 경과 시간 · 각 상태의 정확한 시작과 종료 시각을 읽을 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "alert-list",
+          "variant": "comfort",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "유형별 경보 · 알림의 설명이 길어 건수와 나눠 읽을 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "시간당 RUN · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "상태 전환 구간",
+      "layout": "wall",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "06시부터 경과 시간부터 확인합니다.",
+      "good": "상태 전환 구간",
+      "tradeoff": "요약 수치는 하단에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "ETCH-03 · 주간 교대"
+        },
+        {
+          "id": "feature",
+          "kind": "state-timeline",
+          "variant": "timeline-bars",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "06시부터 경과 시간 · 어떤 상태가 얼마나 오래 이어졌는지 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "시간당 RUN · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "alert-list",
+          "variant": "comfort",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "comparison",
+          "reason": "유형별 경보 · 알림의 설명이 길어 건수와 나눠 읽을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "bullet",
+          "variant": "bullet-target",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "main",
+          "reason": "RUN 비율 · 교대 전체 기준 · 실적을 목표선과 바로 비교할 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "second",
+          "reason": "비가동 · PM 포함 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "알람 빈도",
+      "layout": "issues",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "유형별 경보부터 확인합니다.",
+      "good": "알람 빈도",
+      "tradeoff": "06시부터 경과 시간은 하단에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "ETCH-03 · 주간 교대"
+        },
+        {
+          "id": "comparison",
+          "kind": "alert-list",
+          "variant": "comfort",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "유형별 경보 · 알림의 설명이 길어 건수와 나눠 읽을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "bullet",
+          "variant": "bullet-target",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "RUN 비율 · 교대 전체 기준 · 실적을 목표선과 바로 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "시간당 RUN · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "비가동 · PM 포함 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "state-timeline",
+          "variant": "timeline-bars",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "feature",
+          "reason": "06시부터 경과 시간 · 어떤 상태가 얼마나 오래 이어졌는지 비교할 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "어느 시간에 RUN이 줄었나?",
+    "character": "교대 인수인계용 요약",
+    "world": "ETCH-03 · 주간 교대",
+    "moments": "목표 대비 가동률 · 상태 전환 구간",
+    "signature": "단위와 관측 구간을 수치 옆에 표시"
+  }
+}

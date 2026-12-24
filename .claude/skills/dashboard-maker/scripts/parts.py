@@ -8,7 +8,7 @@ from pathlib import Path
 
 import part_charts as charts
 import part_data as readings
-from htmldoc import atomic, read
+from htmldoc import atomic, digest, read
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets" / "parts"
 TOKEN = re.compile(r"\{\{([\w:-]+)\}\}")
@@ -31,6 +31,10 @@ def catalog():
     return {path.parent.name: json.loads(read(path)) for path in sorted(ASSETS.glob("*/kind.json"))}
 
 
+def definition(kind):
+    return json.loads(read(ASSETS / kind / "kind.json"))
+
+
 def json_attr(value):
     return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
@@ -40,8 +44,13 @@ def rows(values, mode):
     entries = charts.series(values)
     if mode in {"rank-number", "rank-reading"}:
         entries.sort(key=lambda item: (item[1] is None, -(item[1] or 0)))
+    start = 0
+    if mode in {"table", "table-numbered"} and len(entries) > 12:
+        import inventory
+        if inventory.analyze_time_labels([label for label, _ in entries])["status"] == "valid":
+            start = len(entries) - 12
     result = []
-    for index, (label, value) in enumerate(entries[:12], 1):
+    for index, (label, value) in enumerate(entries[start:start + 12], start + 1):
         if mode == "list":
             item = full[index-1]
             raw = item.get("value") if isinstance(item, dict) else item
@@ -62,7 +71,8 @@ def rows(values, mode):
     if mode in {"table", "table-numbered"}:
         columns = 3 if mode == "table-numbered" else 2
         if len(entries) > len(result):
-            result.append(f'<tr><td colspan="{columns}">12개 표시 · 나머지 {len(entries)-12}개 생략</td></tr>')
+            note = "최근 12개 표시 · 이전" if start else "12개 표시 · 나머지"
+            result.append(f'<tr><td colspan="{columns}">{note} {len(entries)-12}개 생략</td></tr>')
         return "".join(result) or f'<tr><td colspan="{columns}">표시할 값이 없어요.</td></tr>'
     if not result:
         return charts.EMPTY
@@ -73,6 +83,46 @@ def rows(values, mode):
 
 def drawers(draw, modes):
     return {mode: lambda v, m=mode: draw(v, m) for mode in modes.split()}
+
+
+def filter_controls(values):
+    control = values.get("control")
+    if not isinstance(control, dict) or not control.get("table") or not control.get("column"):
+        return ('<label>구역 <select class="dm-control"><option>전체</option><option>가 구역</option></select></label>'
+                '<label>상태 <select class="dm-control"><option>전체</option><option>가동</option><option>점검</option></select></label>')
+    label = escape(str(values.get("control_label") or control["column"]))
+    t = escape(str(control["table"]), quote=True)
+    c = escape(str(control["column"]), quote=True)
+    options = values.get("control_options") or []
+    opts_html = "".join(
+        f'<option value="{escape(str(opt), quote=True)}">{escape(str(opt))}</option>'
+        for opt in options
+    )
+    return (f'<label>{label} <select class="dm-control" data-filter-table="{t}" '
+            f'data-filter-column="{c}" data-filter-role="category">'
+            f'<option value="">전체</option>{opts_html}</select></label>')
+
+
+def date_range_controls(values):
+    control = values.get("control")
+    if not isinstance(control, dict) or not control.get("table") or not control.get("column"):
+        return ('<label>시작일 <input type="date" class="dm-control" value="2026-12-10"></label>'
+                '<label>종료일 <input type="date" class="dm-control" value="2026-12-16"></label>')
+    t = escape(str(control["table"]), quote=True)
+    c = escape(str(control["column"]), quote=True)
+    options = [str(opt) for opt in (values.get("control_options") or [])]
+    start_opts = "".join(
+        f'<option value="{escape(opt, quote=True)}"' + (" selected" if i == 0 else "") + f'>{escape(opt)}</option>'
+        for i, opt in enumerate(options)
+    )
+    end_opts = "".join(
+        f'<option value="{escape(opt, quote=True)}"' + (" selected" if i == len(options) - 1 else "") + f'>{escape(opt)}</option>'
+        for i, opt in enumerate(options)
+    )
+    return (f'<label>시작 <select class="dm-control" data-filter-table="{t}" '
+            f'data-filter-column="{c}" data-filter-role="start">{start_opts}</select></label>'
+            f'<label>끝 <select class="dm-control" data-filter-table="{t}" '
+            f'data-filter-column="{c}" data-filter-role="end">{end_opts}</select></label>')
 
 
 DRAW = {
@@ -86,6 +136,8 @@ DRAW = {
     **drawers(readings.stack, "stack-total stack-share"),
     **drawers(readings.timeline, "timeline-bars timeline-list"),
     **drawers(readings.records, "strip strip-detail log-time log-detail"),
+    "filter-controls": filter_controls,
+    "date-range": date_range_controls,
     **drawers(rows, "table table-numbered list rank-number rank-reading"),
 }
 
@@ -137,6 +189,28 @@ def data(doc, node):
     fields.update({key: "".join(FieldText(doc.source[item.body:item.close]).fragments)
                    for key, item in doc.own_fields(node).items()})
     return fields, json.loads(node.attrs.get("data-values", "{}"))
+
+
+def whole(value):
+    """1 and 1.0 are the same reading; browsers and Python write them differently."""
+    if isinstance(value, float) and value.is_integer() and abs(value) < 2 ** 53:
+        return int(value)
+    if isinstance(value, list):
+        return [whole(v) for v in value]
+    return {k: whole(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+
+def payload(shape, values, keys=("value", "series", "rows", "matrix", "points", "events", "target", "limits", "unit")):
+    """Canonical text of the stored measurements, ignoring labels and provenance."""
+    kept = {key: values[key] for key in keys if key in values}
+    if shape == "single" and "value" in keys:
+        kept["value"] = readings.scalar(values)
+    return json.dumps(whole(kept), ensure_ascii=False, sort_keys=True)
+
+
+def comparison_basis(values):
+    """Identify the numbers that a handwritten comparison such as '직전보다 +2%' was written for."""
+    return digest(payload("single", values, ("value", "series", "target", "unit")))[:12]
 
 
 def incompatibility(source, target, values):

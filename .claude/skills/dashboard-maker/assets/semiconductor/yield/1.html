@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EDS · LOT A17</title>
+<style id="dm-parts-css">
+
+:root { color-scheme: light dark; --dm-bg: light-dark(#f1f4f6,#171c21); --dm-surface: light-dark(#fff,#22292f); --dm-ink: light-dark(#1c2930,#e7edf0); --dm-muted: light-dark(#526872,#aab9c0); --dm-border: light-dark(#d6e0e5,#3d4a53); --dm-accent: light-dark(#12766c,#6ddbc8); }
+.dm-part { box-sizing: border-box; min-width: 0; margin: 0; padding: 20px; border: 1px solid var(--dm-border); border-radius: 12px; background: var(--dm-surface); color: var(--dm-ink); font-family: "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-part h1,.dm-part h2,.dm-part p { margin: 0; }
+.dm-part h1 { font-size: 1.75em; letter-spacing: -.04em; }
+.dm-part h2 { font-size: 1em; }
+.dm-part .dm-meta { margin-top: 8px; color: var(--dm-muted); font-size: .8em; }
+.dm-part .dm-value { margin: 8px 0; font-size: 2em; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.dm-value small { margin-left: 4px; font-size: .5em; }
+.dm-delta { color: var(--dm-accent); font-size: .9em; }
+.dm-inline .dm-value { display: inline-block; margin-right: 12px; }
+.dm-chart { display: block; width: 100%; margin-top: 12px; }
+.dm-spark .dm-chart { max-height: 44px; }
+.dm-axis { stroke: var(--dm-border); }
+.dm-line { fill: none; stroke: var(--dm-accent); stroke-width: 2.5px; stroke-linejoin: round; }
+.dm-fill,.dm-area { fill: var(--dm-accent); }
+.dm-area { opacity: .18; }
+.dm-table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: .88em; }
+.dm-table th,.dm-table td { padding: 8px 4px; border-bottom: 1px solid var(--dm-border); text-align: left; }
+.dm-table th[scope="col"]:last-child,.dm-table td { text-align: right; }
+.dm-striped tbody tr:nth-child(odd) { background: var(--dm-bg); }
+.dm-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.dm-list li { display: flex; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--dm-border); }
+.dm-comfort li { margin: 4px 0; padding: 8px; background: var(--dm-bg); border-radius: 4px; border: 0; }
+.dm-header-rule { border-left: 4px solid var(--dm-accent); }
+.dm-empty { margin-top: 12px !important; color: var(--dm-muted); }
+
+:root {
+  --dm-neutral: light-dark(#d4e0e3,#42535d);
+  --dm-neutral-deep: light-dark(#627680,#9aabb4);
+  --dm-accent-ink: light-dark(#fff,#16252a);
+}
+.dm-part { font-variant-numeric: tabular-nums; }
+.dm-part .dm-tag,.dm-part [aria-current=page] { color: var(--dm-ink); }
+.dm-part input,.dm-part select,.dm-part button { max-inline-size: 100%; }
+.dm-control { box-sizing: border-box; border: 1px solid var(--dm-border); padding: 4px 8px; border-radius: 8px; background: var(--dm-bg); color: var(--dm-ink); font: inherit; }
+.dm-control:focus-visible,.dm-scroll:focus-visible,summary:focus-visible { outline: 2px solid var(--dm-accent); outline-offset: 2px; }
+.dm-header-rule:is(header) { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
+.dm-menu,.dm-choices,.dm-bars,.dm-stack,.dm-records { margin: 8px 0 0; padding: 0; list-style: none; }
+.dm-menu { display: grid; gap: 4px; }
+.dm-menu li { padding: 4px 8px; border-radius: 4px; }
+.dm-menu [aria-current] { background: var(--dm-bg); border-inline-start: 2px solid var(--dm-accent); }
+.dm-choices,.dm-message { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
+.dm-message { justify-content: space-between; }
+.dm-choices label,.dm-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.dm-search input { flex: 1 1 120px; min-width: 0; }
+.dm-tabline,.dm-breadcrumb .dm-choices { margin-top: 0; }
+.dm-tabline li { padding: 4px 8px; border-block-end: 2px solid transparent; }
+.dm-tabline [aria-current] { border-color: var(--dm-accent); }
+.dm-crumb li + li::before { content: "/"; margin-inline-end: 8px; color: var(--dm-muted); }
+.dm-back { color: var(--dm-muted); }
+.dm-tag { display: inline-block; padding: 4px 8px; border-radius: 4px; background: var(--dm-bg); }
+.dm-status::before { content: ""; display: inline-block; margin-inline-end: 8px; inline-size: 8px; block-size: 8px; border-radius: 50%; background: var(--dm-accent); }
+.dm-empty-state button,.dm-error-state button,.dm-error-state details { margin-top: 8px; }
+.dm-skeleton { display: flex; gap: 8px; margin-top: 12px; }
+.dm-skeleton-list { flex-direction: column; }
+.dm-skeleton span { display: block; background: var(--dm-neutral); border-radius: 4px; }
+.dm-skeleton-list span { block-size: 12px; inline-size: 100%; }
+.dm-skeleton-list span:nth-child(2) { inline-size: 76%; }
+.dm-skeleton-list span:nth-child(3) { inline-size: 60%; }
+.dm-skeleton-chart { align-items: end; }
+.dm-skeleton-chart span { flex: 1; block-size: 44px; }
+.dm-skeleton-chart span:nth-child(even) { block-size: 68px; }
+.dm-skeleton-chart span:last-child { block-size: 88px; }
+.dm-scroll { overflow: auto; max-inline-size: 100%; }
+.dm-tabular .dm-table,.dm-striped .dm-table { min-inline-size: 240px; }
+.dm-table thead { color: var(--dm-muted); }
+.dm-striped .dm-table td:first-child { text-align: left; color: var(--dm-muted); }
+.dm-comfort .dm-list li { display: grid; gap: 4px; }
+.dm-list li > *, .dm-records li > * { min-inline-size: 0; }
+.dm-list li strong { flex-shrink: 1; max-inline-size: 55%; text-align: end; }
+.dm-comfort .dm-list li > strong { max-inline-size: 100%; }
+.dm-list.dm-rank-number { list-style: decimal; padding-inline-start: 24px; }
+.dm-rank-number li { display: list-item; }
+.dm-rank-number strong { margin-inline-start: 8px; }
+.dm-rank-reading li { justify-content: start; }
+.dm-rank-reading li strong { text-align: start; }
+.dm-bars li { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: 4px 8px; padding-block: 4px; }
+.dm-bars .dm-chart { grid-column: 1 / -1; }
+.dm-bars small,.dm-keys { color: var(--dm-muted); }
+.dm-bars .dm-chart,.dm-stack .dm-chart { margin-top: 0; height: 16px; overflow: visible; }
+.dm-stack li { border-bottom: 1px solid var(--dm-border); padding: 8px 0; }
+.dm-keys { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .85em; }
+.dm-timeline li { display: grid; gap: 4px; }
+.dm-timeline li > span { color: var(--dm-muted); }
+.dm-records { display: grid; gap: 8px; }
+.dm-records:is(dl) { grid-template-columns: repeat(auto-fit,minmax(min(100%,104px),1fr)); }
+.dm-records dt { color: var(--dm-muted); }
+.dm-records dd { margin: 0; font-size: 1.25em; font-weight: 600; }
+.dm-records dd.dm-meta { margin-top: 4px; font-size: .8em; font-weight: 400; }
+.dm-records li { display: flex; gap: 12px; padding-block: 4px; align-items: baseline; border-block-end: 1px solid var(--dm-border); }
+.dm-log-detail li { justify-content: space-between; }
+.dm-records li p { margin-top: 4px; }
+.dm-chart-axis { display: flex; justify-content: space-between; gap: 12px; margin-inline-start: 20%; color: var(--dm-muted); font-size: .8em; }
+.dm-chart-axis span { min-width: 0; }
+.dm-chart-axis span:last-child { text-align: end; }
+.dm-tick { font-size: 12px; font-family: system-ui,sans-serif; fill: var(--dm-muted); }
+.dm-axis,.dm-zero,.dm-centerline,.dm-limit { vector-effect: non-scaling-stroke; }
+.dm-zero,.dm-centerline { stroke: var(--dm-muted); }
+.dm-limit { stroke: var(--dm-muted); stroke-dasharray: 4 4; }
+.dm-neutral { fill: var(--dm-neutral); }
+.dm-meter { max-inline-size: 200px; }
+.dm-meter-track,.dm-meter-line { fill: none; stroke-width: 8; stroke: var(--dm-neutral); }
+.dm-meter-line { stroke: var(--dm-accent); }
+.dm-donut-layout { display: grid; grid-template-columns: minmax(72px, 140px) minmax(0,1fr); gap: 12px; align-items: start; }
+.dm-donut-layout .dm-list { margin-top: 4px; }
+.dm-donut-layout .dm-tick { fill: var(--dm-ink); }
+.dm-ring { stroke-width: 18; fill: none; }
+.dm-series-1 { --series: var(--dm-accent); }
+.dm-series-2 { --series: var(--dm-neutral-deep); }
+.dm-series-3 { --series: var(--dm-neutral); }
+.dm-series-4 { --series: var(--dm-border); }
+.dm-ring { stroke: var(--series); }
+.dm-band { fill: var(--series); stroke: var(--dm-surface); stroke-width: .4; }
+.dm-heat-0 { fill: var(--dm-bg); }
+.dm-heat-1 { fill: var(--dm-neutral); }
+.dm-heat-2 { fill: var(--dm-neutral-deep); }
+.dm-heat-3 { fill: var(--dm-accent); }
+.dm-heat-label { fill: var(--dm-ink); font-size: 12px; }
+.dm-fill + .dm-heat-label { fill: var(--dm-accent-ink); }
+.dm-heatmap details { margin-top: 8px; color: var(--dm-ink); }
+.dm-gallery { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.5 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+.dm-gallery main { max-width: 1200px; margin: auto; padding: 24px; }
+.dm-gallery main > header { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; align-items: center; }
+.dm-gallery main > header h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2.25rem); }
+.dm-gallery main > section { margin-top: 32px; }
+.dm-gallery main > section > h2 { padding-bottom: 8px; border-bottom: 1px solid var(--dm-border); }
+.dm-gallery main > section > section { margin-top: 20px; }
+.dm-gallery h3,.dm-gallery h4 { margin: 0; font-weight: 600; }
+.dm-gallery-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 12px; margin-top: 8px; }
+.dm-gallery-grid > div { display: grid; align-content: start; min-width: 0; }
+.dm-gallery-grid > div > p { margin: 4px 0 8px; color: var(--dm-muted); font-size: .875em; }
+.dm-gallery-note { color: var(--dm-muted); }
+@media (max-width: 480px) {
+  .dm-gallery main { padding: 12px; }
+  .dm-part { padding: 12px; }
+}
+
+.dm-divider { stroke: var(--dm-surface); stroke-width: 1.25; }
+
+.dm-rank-mark { stroke: var(--dm-accent); stroke-width: 6px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.dm-bullet .dm-chart { max-height: 40px; }
+
+.dm-band-marks { position: relative; block-size: 20px; color: var(--dm-muted); font-size: .75em; }
+.dm-band-marks span { position: absolute; inset-inline-start: var(--dm-mark); transform: translateX(-50%); }
+
+</style>
+<style>
+
+:root { --dm-bg: light-dark(#f1f4f6,#171c21); --dm-surface: light-dark(#ffffff,#22292f); --dm-ink: light-dark(#1c2930,#e7edf0); --dm-muted: light-dark(#526872,#aab9c0); --dm-border: light-dark(#d6e0e5,#3d4a53); --dm-accent: light-dark(#12766c,#6ddbc8); --dm-accent-ink: light-dark(#ffffff,#16252a); }
+body { margin: 0; background: var(--dm-bg); color: var(--dm-ink); font: 16px/1.55 "맑은 고딕","Apple SD Gothic Neo",system-ui,sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+main { box-sizing: border-box; max-width: 1440px; margin: auto; padding: 20px; display: grid; gap: 16px;
+  grid-template-columns: repeat(6,minmax(0,1fr)); grid-auto-rows: minmax(88px,auto); }
+main > .dm-part { font-family: inherit; line-height: inherit; padding: 20px; border-radius: 12px; }
+.dm-part h1 { font-size: 28px; letter-spacing: -.02em; text-wrap: balance; }
+.dm-part .dm-value { font-size: 32px; }
+.dm-part .dm-meta { font-size: 12px; }
+.dm-trend > .dm-chart { max-width: 720px; margin-inline: auto; }
+.dm-trend > .dm-chart-axis { box-sizing: border-box; width: min(100%,720px); margin-inline: auto; padding-inline-start: min(20%,144px); }
+.dm-control, summary { min-height: 24px; }
+@media (max-width: 720px) {
+  main { padding: 12px; gap: 12px; grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; }
+  main > [data-part-id] { grid-column: auto !important; grid-row: auto !important; padding: 16px; }
+  .dm-part h1 { font-size: 24px; }
+}
+</style>
+<script id="dm-project" type="application/json">{"name": "EDS · LOT A17", "purpose": "어떤 웨이퍼에서 불량이 집중됐나?", "viewer": "테스트 엔지니어", "screen": "PC와 모바일", "direction": {"product": "어떤 웨이퍼에서 불량이 집중됐나?", "character": "교대 인수인계용 요약", "world": "EDS · LOT A17", "moments": "로트 전체 수율 · W03 구역별 불량", "signature": "단위와 관측 구간을 수치 옆에 표시"}, "design": {"name": "로트 전체 수율", "layout": "numbers", "mood": "cool", "density": "standard"}, "baseline": {"title": {"hash": "2de47b3c669d3445bfea5b5694f661bbfa8f49ba03be70985a3bb49f0b81e367", "reason": "EDS · LOT A17", "order": 0}, "main": {"hash": "79b77f70b8d1ad83efe0bbb45e62be31601b5997731a7efd38a40c110cdfe81c", "reason": "로트 수율 · 검사 수 가중 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요.", "order": 1}, "second": {"hash": "064fa8e4fd570124b72b8c27a2bcb73971e5f3aaaa81a9de83f0ee37ec84bdef", "reason": "불량 다이 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요.", "order": 2}, "feature": {"hash": "99ea44b2892a4622570c6f02907fa08688421cefda710097c110c2fddf4f1062", "reason": "W03 · 구역별 불량 수 · 어느 구역에 높은 값이 몰리는지 살필 때 골라요.", "order": 3}, "comparison": {"hash": "f1e575bb654a26790be1af719437848679765a4cedd169fc92bf0552ca1526e0", "reason": "웨이퍼별 수율 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요.", "order": 4}, "extra": {"hash": "80c71ce51a1cb4d62be992da6c5bb2f31b6d7b75e9dba7be025790a2a1c0d451", "reason": "로트 불량 BIN · 항목별 크기를 막대 길이로 비교할 때 골라요.", "order": 5}}}</script>
+<script id="dm-data" type="application/json">{"version":1,"tables":{"wafer":{"name":"웨이퍼 검사","grain":"웨이퍼 1장","asof":"14:00 검사 종료","columns":[{"key":"wafer","name":"웨이퍼","type":"category"},{"key":"tested","name":"검사","type":"number","unit":"개"},{"key":"passed","name":"양품","type":"number","unit":"개"}],"rows":[["W01",500,490],["W02",500,485],["W03",400,360],["W04",600,588]]},"bin":{"name":"로트 불량 BIN","grain":"BIN 1종","asof":"14:00 검사 종료","columns":[{"key":"bin","name":"BIN","type":"category"},{"key":"count","name":"불량","type":"number","unit":"개"}],"rows":[["BIN 04",42],["BIN 07",23],["BIN 12",12]]},"zone":{"name":"W03 구역별 불량","grain":"W03의 구역 1칸","asof":"14:00 검사 종료","columns":[{"key":"row","name":"세로 구역","type":"category"},{"key":"col","name":"가로 구역","type":"category"},{"key":"count","name":"불량","type":"number","unit":"개"}],"rows":[["1행","1열",0],["1행","2열",0],["1행","3열",1],["1행","4열",0],["1행","5열",0],["2행","1열",0],["2행","2열",1],["2행","3열",1],["2행","4열",2],["2행","5열",0],["3행","1열",1],["3행","2열",2],["3행","3열",15],["3행","4열",4],["3행","5열",1],["4행","1열",0],["4행","2열",1],["4행","3열",4],["4행","4열",3],["4행","5열",1],["5행","1열",0],["5행","2열",0],["5행","3열",2],["5행","4열",1],["5행","5열",0]]}},"items":{"main":{"table":"wafer","measure":{"op":"ratio","blank":"pair","scale":100,"num":{"op":"sum","col":"passed"},"den":{"op":"sum","col":"tested"}},"shape":"single"},"second":{"table":"bin","measure":{"op":"sum","col":"count"},"shape":"single"},"feature":{"table":"zone","by":"row","across":"col","measure":{"op":"sum","col":"count"},"shape":"matrix"},"comparison":{"table":"wafer","by":"wafer","measure":{"op":"ratio","blank":"pair","scale":100,"num":{"op":"sum","col":"passed"},"den":{"op":"sum","col":"tested"}},"shape":"series"},"extra":{"table":"bin","by":"bin","measure":{"op":"sum","col":"count"},"shape":"series"}},"edits":[]}</script>
+</head>
+<body><main data-columns="6">
+<header class="dm-part dm-header-rule" data-part-id="title" data-part="header" data-variant="rule" data-name="헤더 / 툴바" data-slot="1행 1열" data-kept="{}" data-values="{}" style="grid-column: span 6; grid-row: span 1">
+  <h1 data-field="title">EDS · LOT A17</h1><p class="dm-meta" data-field="asof">가짜 데이터 · 단위 항목별 표시 · 기준 14:00 검사 종료</p>
+</header>
+<article class="dm-part dm-kpi" data-part-id="main" data-part="kpi" data-variant="basic" data-name="KPI 카드 · 로트 수율 · 검사 수 가중" data-slot="2행 1열" data-kept="{}" data-values="{&quot;value&quot;:96.15,&quot;unit&quot;:&quot;%&quot;,&quot;item&quot;:&quot;main&quot;,&quot;label&quot;:&quot;로트 수율 · 검사 수 가중&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;14:00 검사 종료&quot;,&quot;fake&quot;:true}" style="grid-column: span 3; grid-row: span 1">
+  <h2 data-field="title">로트 수율 · 검사 수 가중</h2><p class="dm-value"><strong data-field="value">96.15</strong><small data-field="unit">%</small></p><span class="dm-delta" data-field="delta"></span><p class="dm-meta" data-field="asof">가짜 데이터 · 단위 % · 기준 14:00 검사 종료</p>
+</article>
+<article class="dm-part dm-kpi" data-part-id="second" data-part="kpi" data-variant="basic" data-name="KPI 카드 · 불량 다이" data-slot="2행 4열" data-kept="{}" data-values="{&quot;value&quot;:77,&quot;unit&quot;:&quot;개&quot;,&quot;item&quot;:&quot;second&quot;,&quot;label&quot;:&quot;불량 다이&quot;,&quot;shape&quot;:&quot;single&quot;,&quot;asof&quot;:&quot;14:00 검사 종료&quot;,&quot;fake&quot;:true}" style="grid-column: span 3; grid-row: span 1">
+  <h2 data-field="title">불량 다이</h2><p class="dm-value"><strong data-field="value">77</strong><small data-field="unit">개</small></p><span class="dm-delta" data-field="delta"></span><p class="dm-meta" data-field="asof">가짜 데이터 · 단위 개 · 기준 14:00 검사 종료</p>
+</article>
+<section class="dm-part dm-heatmap" data-part-id="feature" data-part="heatmap" data-variant="heat-density" data-name="히트맵 · W03 · 구역별 불량 수" data-slot="3행 1열" data-kept="{}" data-values="{&quot;matrix&quot;:[[0,0,1,0,0],[0,1,1,2,0],[1,2,15,4,1],[0,1,4,3,1],[0,0,2,1,0]],&quot;unit&quot;:&quot;개&quot;,&quot;item&quot;:&quot;feature&quot;,&quot;label&quot;:&quot;W03 · 구역별 불량 수&quot;,&quot;shape&quot;:&quot;matrix&quot;,&quot;asof&quot;:&quot;14:00 검사 종료&quot;,&quot;fake&quot;:true}" style="grid-column: span 4; grid-row: span 1">
+  <h2 data-field="title">W03 · 구역별 불량 수</h2><svg class="dm-chart" viewBox="0 0 208 160" role="img" aria-label="행 5개, 열 5개의 히트맵, 빈 칸은 값 없음"><rect class="dm-heat-1" x="24.00" y="12.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="56.00" y="12.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="88.00" y="12.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="120.00" y="12.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="152.00" y="12.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="24.00" y="40.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="56.00" y="40.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="88.00" y="40.00" width="28.00" height="24.00"/><rect class="dm-heat-3" x="120.00" y="40.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="152.00" y="40.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="24.00" y="68.00" width="28.00" height="24.00"/><rect class="dm-heat-3" x="56.00" y="68.00" width="28.00" height="24.00"/><rect class="dm-heat-3" x="88.00" y="68.00" width="28.00" height="24.00"/><rect class="dm-heat-3" x="120.00" y="68.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="152.00" y="68.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="24.00" y="96.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="56.00" y="96.00" width="28.00" height="24.00"/><rect class="dm-heat-3" x="88.00" y="96.00" width="28.00" height="24.00"/><rect class="dm-heat-3" x="120.00" y="96.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="152.00" y="96.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="24.00" y="124.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="56.00" y="124.00" width="28.00" height="24.00"/><rect class="dm-heat-3" x="88.00" y="124.00" width="28.00" height="24.00"/><rect class="dm-heat-2" x="120.00" y="124.00" width="28.00" height="24.00"/><rect class="dm-heat-1" x="152.00" y="124.00" width="28.00" height="24.00"/></svg><details><summary>칸별 값 · 개</summary><div class="dm-scroll"><table class="dm-table"><thead><tr><th>행 / 열</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th><th scope="col">5</th></tr></thead><tbody><tr><th scope="row">1</th><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td></tr><tr><th scope="row">2</th><td>0</td><td>1</td><td>1</td><td>2</td><td>0</td></tr><tr><th scope="row">3</th><td>1</td><td>2</td><td>15</td><td>4</td><td>1</td></tr><tr><th scope="row">4</th><td>0</td><td>1</td><td>4</td><td>3</td><td>1</td></tr><tr><th scope="row">5</th><td>0</td><td>0</td><td>2</td><td>1</td><td>0</td></tr></tbody></table></div></details><p class="dm-meta" data-field="asof">가짜 데이터 · 단위 개 · 기준 14:00 검사 종료</p>
+</section>
+<section class="dm-part dm-striped" data-part-id="comparison" data-part="table" data-variant="striped" data-name="데이터 테이블 · 웨이퍼별 수율" data-slot="3행 5열" data-kept="{}" data-values="{&quot;series&quot;:[{&quot;label&quot;:&quot;W01&quot;,&quot;value&quot;:98},{&quot;label&quot;:&quot;W02&quot;,&quot;value&quot;:97},{&quot;label&quot;:&quot;W03&quot;,&quot;value&quot;:90},{&quot;label&quot;:&quot;W04&quot;,&quot;value&quot;:98}],&quot;unit&quot;:&quot;%&quot;,&quot;item&quot;:&quot;comparison&quot;,&quot;label&quot;:&quot;웨이퍼별 수율&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;14:00 검사 종료&quot;,&quot;fake&quot;:true}" style="grid-column: span 2; grid-row: span 1">
+  <h2 data-field="title">웨이퍼별 수율</h2><div class="dm-scroll" tabindex="0" role="region" aria-label="표 내용"><table class="dm-table"><thead><tr><th scope="col">번호</th><th scope="col">항목</th><th scope="col">값</th></tr></thead><tbody><tr><td>1</td><th scope='row'>W01</th><td>98 %</td></tr><tr><td>2</td><th scope='row'>W02</th><td>97 %</td></tr><tr><td>3</td><th scope='row'>W03</th><td>90 %</td></tr><tr><td>4</td><th scope='row'>W04</th><td>98 %</td></tr></tbody></table></div><p class="dm-meta" data-field="asof">가짜 데이터 · 단위 % · 기준 14:00 검사 종료</p>
+</section>
+<section class="dm-part dm-bar-rank" data-part-id="extra" data-part="bar-rank" data-variant="rank-bar" data-name="가로 막대 그래프 · 로트 불량 BIN" data-slot="4행 1열" data-kept="{}" data-values="{&quot;series&quot;:[{&quot;label&quot;:&quot;BIN 04&quot;,&quot;value&quot;:42},{&quot;label&quot;:&quot;BIN 07&quot;,&quot;value&quot;:23},{&quot;label&quot;:&quot;BIN 12&quot;,&quot;value&quot;:12}],&quot;unit&quot;:&quot;개&quot;,&quot;item&quot;:&quot;extra&quot;,&quot;label&quot;:&quot;로트 불량 BIN&quot;,&quot;shape&quot;:&quot;series&quot;,&quot;asof&quot;:&quot;14:00 검사 종료&quot;,&quot;fake&quot;:true}" style="grid-column: span 6; grid-row: span 1">
+  <h2 data-field="title">로트 불량 BIN</h2><ol class="dm-bars"><li><span>BIN 04</span><strong>42</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="BIN 04 42 개"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="100.00" height="6.00"/></svg></li><li><span>BIN 07</span><strong>23</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="BIN 07 23 개"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="54.76" height="6.00"/></svg></li><li><span>BIN 12</span><strong>12</strong><svg class="dm-chart" viewBox="0 0 100 12" role="img" preserveAspectRatio="none" aria-label="BIN 12 12 개"><line class="dm-zero" x1="0.00" y1="0.00" x2="0.00" y2="12.00"/><rect class="dm-fill" x="0.00" y="3.00" width="28.57" height="6.00"/></svg></li></ol><p class="dm-meta">가로축 단위 개</p><p class="dm-meta" data-field="asof">가짜 데이터 · 단위 개 · 기준 14:00 검사 종료</p>
+</section>
+</main></body></html>

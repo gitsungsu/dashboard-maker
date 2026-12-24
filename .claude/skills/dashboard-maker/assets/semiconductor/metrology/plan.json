@@ -1,0 +1,528 @@
+{
+  "name": "CD 계측 · LINE B",
+  "purpose": "어느 시점이 규격을 벗어났나?",
+  "viewer": "공정 엔지니어",
+  "screen": "PC와 모바일",
+  "tables": {
+    "cd": {
+      "name": "CD 계측",
+      "grain": "시각별 측정 1회",
+      "asof": "06:00–13:00",
+      "columns": [
+        {
+          "key": "time",
+          "name": "시각",
+          "type": "time"
+        },
+        {
+          "key": "cd",
+          "name": "CD",
+          "type": "number",
+          "unit": "nm",
+          "limits": {
+            "lower": 49,
+            "upper": 51
+          }
+        },
+        {
+          "key": "temp",
+          "name": "온도",
+          "type": "number",
+          "unit": "°C"
+        }
+      ],
+      "rows": [
+        [
+          "06:00",
+          50.1,
+          21.1
+        ],
+        [
+          "07:00",
+          50.0,
+          21.3
+        ],
+        [
+          "08:00",
+          null,
+          21.2
+        ],
+        [
+          "09:00",
+          50.3,
+          21.4
+        ],
+        [
+          "10:00",
+          50.6,
+          21.5
+        ],
+        [
+          "11:00",
+          50.7,
+          21.5
+        ],
+        [
+          "12:00",
+          51.2,
+          21.8
+        ],
+        [
+          "13:00",
+          50.9,
+          21.6
+        ]
+      ]
+    }
+  },
+  "data": {
+    "main": {
+      "name": "규격 이탈 · 49–51 nm",
+      "unit": "건",
+      "shape": "single",
+      "sample": {
+        "value": 1
+      },
+      "target": null,
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "measure": {
+          "op": "outside",
+          "col": "cd"
+        }
+      },
+      "excluded": 1
+    },
+    "second": {
+      "name": "유효 측정 · 총 8회",
+      "unit": "회",
+      "shape": "single",
+      "sample": {
+        "value": 7
+      },
+      "target": null,
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "measure": {
+          "op": "valid",
+          "col": "cd"
+        }
+      }
+    },
+    "feature": {
+      "name": "시간별 CD",
+      "unit": "nm",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "06:00",
+            "value": 50.1
+          },
+          {
+            "label": "07:00",
+            "value": 50
+          },
+          {
+            "label": "08:00",
+            "value": null
+          },
+          {
+            "label": "09:00",
+            "value": 50.3
+          },
+          {
+            "label": "10:00",
+            "value": 50.6
+          },
+          {
+            "label": "11:00",
+            "value": 50.7
+          },
+          {
+            "label": "12:00",
+            "value": 51.2
+          },
+          {
+            "label": "13:00",
+            "value": 50.9
+          }
+        ]
+      },
+      "target": null,
+      "limits": {
+        "lower": 49,
+        "upper": 51
+      },
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "by": "time",
+        "measure": {
+          "op": "last",
+          "col": "cd"
+        }
+      }
+    },
+    "comparison": {
+      "name": "측정 기록",
+      "unit": "nm",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "06:00",
+            "value": 50.1
+          },
+          {
+            "label": "07:00",
+            "value": 50
+          },
+          {
+            "label": "08:00",
+            "value": null
+          },
+          {
+            "label": "09:00",
+            "value": 50.3
+          },
+          {
+            "label": "10:00",
+            "value": 50.6
+          },
+          {
+            "label": "11:00",
+            "value": 50.7
+          },
+          {
+            "label": "12:00",
+            "value": 51.2
+          },
+          {
+            "label": "13:00",
+            "value": 50.9
+          }
+        ]
+      },
+      "target": null,
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "by": "time",
+        "measure": {
+          "op": "last",
+          "col": "cd"
+        }
+      }
+    },
+    "extra": {
+      "name": "온도와 CD",
+      "unit": "nm",
+      "shape": "points",
+      "sample": {
+        "points": [
+          {
+            "x": 21.1,
+            "y": 50.1
+          },
+          {
+            "x": 21.3,
+            "y": 50.0
+          },
+          {
+            "x": 21.2,
+            "y": null
+          },
+          {
+            "x": 21.4,
+            "y": 50.3
+          },
+          {
+            "x": 21.5,
+            "y": 50.6
+          },
+          {
+            "x": 21.5,
+            "y": 50.7
+          },
+          {
+            "x": 21.8,
+            "y": 51.2
+          },
+          {
+            "x": 21.6,
+            "y": 50.9
+          }
+        ],
+        "x_unit": "°C"
+      },
+      "target": null,
+      "asof": "06:00–13:00",
+      "compute": {
+        "table": "cd",
+        "x": "temp",
+        "y": "cd"
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "규격 이탈 건수",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "규격 이탈 · 49–51 nm부터 확인합니다.",
+      "good": "규격 이탈 건수",
+      "tradeoff": "상세 데이터는 아래에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "CD 계측 · LINE B"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "규격 이탈 · 49–51 nm · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "유효 측정 · 총 8회 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "시간별 CD · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "측정 기록 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "scatter",
+          "variant": "scatter-points",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "온도와 CD · 두 숫자가 함께 움직이는지 살필 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "CD 변화와 결측",
+      "layout": "wall",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "시간별 CD부터 확인합니다.",
+      "good": "CD 변화와 결측",
+      "tradeoff": "요약 수치는 하단에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "CD 계측 · LINE B"
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "시간별 CD · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "scatter",
+          "variant": "scatter-points",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "온도와 CD · 두 숫자가 함께 움직이는지 살필 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "comparison",
+          "reason": "측정 기록 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "main",
+          "reason": "규격 이탈 · 49–51 nm · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "second",
+          "reason": "유효 측정 · 총 8회 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "시점별 측정값",
+      "layout": "issues",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "측정 기록부터 확인합니다.",
+      "good": "시점별 측정값",
+      "tradeoff": "시간별 CD은 하단에 있습니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "CD 계측 · LINE B"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "측정 기록 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "2행 5열",
+          "data": "main",
+          "reason": "규격 이탈 · 49–51 nm · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "scatter",
+          "variant": "scatter-points",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "온도와 CD · 두 숫자가 함께 움직이는지 살필 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "second",
+          "reason": "유효 측정 · 총 8회 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "feature",
+          "reason": "시간별 CD · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "어느 시점이 규격을 벗어났나?",
+    "character": "교대 인수인계용 요약",
+    "world": "CD 계측 · LINE B",
+    "moments": "규격 이탈 건수 · CD 변화와 결측",
+    "signature": "단위와 관측 구간을 수치 옆에 표시"
+  }
+}

@@ -1,0 +1,565 @@
+{
+  "name": "지구 평균기온 편차",
+  "purpose": "최근 12년 편차가 장기 분포의 어디에 있나요?",
+  "viewer": "환경 연구자",
+  "screen": "PC와 모바일",
+  "data": {
+    "main": {
+      "name": "2023년 편차",
+      "unit": "℃",
+      "shape": "single",
+      "sample": {
+        "value": 1.17
+      },
+      "asof": "1880~2023년",
+      "target": null,
+      "source": {
+        "name": "NASA GISS",
+        "url": "https://vega.github.io/vega-datasets/datasets/global_temp/",
+        "license": "미국 정부 공개 자료",
+        "method": "GISTEMP의 육지와 해양을 합친 연평균 편차입니다. 1951~1980년 평균을 기준으로 한 Vega 수록본이며 10년 평균은 온전한 10년 단위로 계산했습니다."
+      }
+    },
+    "second": {
+      "name": "1880년 편차",
+      "unit": "℃",
+      "shape": "single",
+      "sample": {
+        "value": -0.17
+      },
+      "asof": "1880~2023년",
+      "target": null,
+      "source": {
+        "name": "NASA GISS",
+        "url": "https://vega.github.io/vega-datasets/datasets/global_temp/",
+        "license": "미국 정부 공개 자료",
+        "method": "GISTEMP의 육지와 해양을 합친 연평균 편차입니다. 1951~1980년 평균을 기준으로 한 Vega 수록본이며 10년 평균은 온전한 10년 단위로 계산했습니다."
+      }
+    },
+    "feature": {
+      "name": "최근 12년 연평균 편차",
+      "unit": "℃",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "2012",
+            "value": 0.65
+          },
+          {
+            "label": "2013",
+            "value": 0.68
+          },
+          {
+            "label": "2014",
+            "value": 0.74
+          },
+          {
+            "label": "2015",
+            "value": 0.9
+          },
+          {
+            "label": "2016",
+            "value": 1.01
+          },
+          {
+            "label": "2017",
+            "value": 0.92
+          },
+          {
+            "label": "2018",
+            "value": 0.85
+          },
+          {
+            "label": "2019",
+            "value": 0.98
+          },
+          {
+            "label": "2020",
+            "value": 1.01
+          },
+          {
+            "label": "2021",
+            "value": 0.85
+          },
+          {
+            "label": "2022",
+            "value": 0.89
+          },
+          {
+            "label": "2023",
+            "value": 1.17
+          }
+        ]
+      },
+      "asof": "1880~2023년",
+      "target": null,
+      "source": {
+        "name": "NASA GISS",
+        "url": "https://vega.github.io/vega-datasets/datasets/global_temp/",
+        "license": "미국 정부 공개 자료",
+        "method": "GISTEMP의 육지와 해양을 합친 연평균 편차입니다. 1951~1980년 평균을 기준으로 한 Vega 수록본이며 10년 평균은 온전한 10년 단위로 계산했습니다."
+      }
+    },
+    "comparison": {
+      "name": "10년 단위 평균 편차",
+      "unit": "℃",
+      "shape": "series",
+      "sample": {
+        "series": [
+          {
+            "label": "1960년대",
+            "value": -0.031
+          },
+          {
+            "label": "1970년대",
+            "value": 0.035
+          },
+          {
+            "label": "1980년대",
+            "value": 0.247
+          },
+          {
+            "label": "1990년대",
+            "value": 0.385
+          },
+          {
+            "label": "2000년대",
+            "value": 0.589
+          },
+          {
+            "label": "2010년대",
+            "value": 0.806
+          }
+        ]
+      },
+      "asof": "1880~2023년",
+      "target": null,
+      "source": {
+        "name": "NASA GISS",
+        "url": "https://vega.github.io/vega-datasets/datasets/global_temp/",
+        "license": "미국 정부 공개 자료",
+        "method": "GISTEMP의 육지와 해양을 합친 연평균 편차입니다. 1951~1980년 평균을 기준으로 한 Vega 수록본이며 10년 평균은 온전한 10년 단위로 계산했습니다."
+      }
+    },
+    "extra": {
+      "name": "연평균 편차 분포",
+      "unit": "℃",
+      "shape": "series",
+      "sample": {
+        "series": [
+          -0.17,
+          -0.09,
+          -0.11,
+          -0.17,
+          -0.28,
+          -0.33,
+          -0.31,
+          -0.36,
+          -0.17,
+          -0.1,
+          -0.35,
+          -0.22,
+          -0.27,
+          -0.31,
+          -0.31,
+          -0.23,
+          -0.11,
+          -0.11,
+          -0.27,
+          -0.17,
+          -0.08,
+          -0.15,
+          -0.28,
+          -0.37,
+          -0.47,
+          -0.26,
+          -0.22,
+          -0.39,
+          -0.43,
+          -0.48,
+          -0.44,
+          -0.44,
+          -0.37,
+          -0.34,
+          -0.15,
+          -0.14,
+          -0.36,
+          -0.46,
+          -0.29,
+          -0.27,
+          -0.27,
+          -0.19,
+          -0.28,
+          -0.26,
+          -0.27,
+          -0.22,
+          -0.11,
+          -0.22,
+          -0.2,
+          -0.36,
+          -0.16,
+          -0.09,
+          -0.16,
+          -0.29,
+          -0.12,
+          -0.2,
+          -0.15,
+          -0.03,
+          0.0,
+          -0.02,
+          0.12,
+          0.18,
+          0.06,
+          0.09,
+          0.2,
+          0.09,
+          -0.07,
+          -0.03,
+          -0.11,
+          -0.11,
+          -0.17,
+          -0.07,
+          0.01,
+          0.08,
+          -0.13,
+          -0.14,
+          -0.19,
+          0.05,
+          0.06,
+          0.03,
+          -0.03,
+          0.06,
+          0.03,
+          0.05,
+          -0.2,
+          -0.11,
+          -0.06,
+          -0.02,
+          -0.08,
+          0.05,
+          0.03,
+          -0.08,
+          0.01,
+          0.16,
+          -0.07,
+          -0.01,
+          -0.1,
+          0.18,
+          0.07,
+          0.16,
+          0.26,
+          0.32,
+          0.14,
+          0.31,
+          0.16,
+          0.12,
+          0.18,
+          0.32,
+          0.39,
+          0.27,
+          0.45,
+          0.41,
+          0.22,
+          0.23,
+          0.31,
+          0.45,
+          0.33,
+          0.46,
+          0.61,
+          0.38,
+          0.39,
+          0.54,
+          0.63,
+          0.62,
+          0.53,
+          0.68,
+          0.64,
+          0.66,
+          0.54,
+          0.66,
+          0.72,
+          0.61,
+          0.65,
+          0.68,
+          0.74,
+          0.9,
+          1.01,
+          0.92,
+          0.85,
+          0.98,
+          1.01,
+          0.85,
+          0.89,
+          1.17
+        ]
+      },
+      "asof": "1880~2023년",
+      "target": null,
+      "source": {
+        "name": "NASA GISS",
+        "url": "https://vega.github.io/vega-datasets/datasets/global_temp/",
+        "license": "미국 정부 공개 자료",
+        "method": "GISTEMP의 육지와 해양을 합친 연평균 편차입니다. 1951~1980년 평균을 기준으로 한 Vega 수록본이며 10년 평균은 온전한 10년 단위로 계산했습니다."
+      }
+    }
+  },
+  "drafts": [
+    {
+      "name": "핵심 지표",
+      "layout": "numbers",
+      "mood": "cool",
+      "density": "standard",
+      "difference": "2023년 편차부터 확인합니다.",
+      "good": "2023년 편차 요약",
+      "tradeoff": "세부 항목은 아래에서 확인합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "지구 평균기온 편차"
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "main",
+          "reason": "2023년 편차 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "inline",
+          "size": {
+            "columns": 3,
+            "rows": 1
+          },
+          "slot": "2행 4열",
+          "data": "second",
+          "reason": "1880년 편차 · 숫자와 변화를 붙여 빠르게 읽을 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "feature",
+          "reason": "최근 12년 연평균 편차 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "bar-rank",
+          "variant": "rank-bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 5열",
+          "data": "comparison",
+          "reason": "10년 단위 평균 편차 · 항목별 크기를 막대 길이로 비교할 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "histogram",
+          "variant": "hist-wide",
+          "size": {
+            "columns": 6,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "연평균 편차 분포 · 숫자가 몰리는 범위를 크게 나누어 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "변화 추적",
+      "layout": "wall",
+      "mood": "ink",
+      "density": "airy",
+      "difference": "최근 12년 연평균 편차부터 확인합니다.",
+      "good": "최근 12년 연평균 편차 확인",
+      "tradeoff": "수치 대조에는 표가 더 편리합니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "지구 평균기온 편차"
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "line",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "feature",
+          "reason": "최근 12년 연평균 편차 · 시간이 지나며 값이 어떻게 움직였는지 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "histogram",
+          "variant": "hist-fine",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "extra",
+          "reason": "연평균 편차 분포 · 어느 범위에 값이 몰리는지 더 자세히 볼 때 골라요."
+        },
+        {
+          "id": "comparison",
+          "kind": "rank-list",
+          "variant": "rank-reading",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "comparison",
+          "reason": "10년 단위 평균 편차 · 앞선 항목의 값을 빠르게 비교할 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "main",
+          "reason": "2023년 편차 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "second",
+          "reason": "1880년 편차 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        }
+      ]
+    },
+    {
+      "name": "항목 비교",
+      "layout": "table",
+      "mood": "warm",
+      "density": "compact",
+      "difference": "10년 단위 평균 편차부터 확인합니다.",
+      "good": "10년 단위 평균 편차 대조",
+      "tradeoff": "전체 추이는 아래로 내려가야 보입니다.",
+      "parts": [
+        {
+          "id": "title",
+          "kind": "header",
+          "variant": "rule",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "1행 1열",
+          "data": null,
+          "reason": "지구 평균기온 편차"
+        },
+        {
+          "id": "comparison",
+          "kind": "table",
+          "variant": "striped",
+          "size": {
+            "columns": 4,
+            "rows": 1
+          },
+          "slot": "2행 1열",
+          "data": "comparison",
+          "reason": "10년 단위 평균 편차 · 비슷한 항목이 많아 줄 번호로 다시 찾을 때 골라요."
+        },
+        {
+          "id": "main",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 1열",
+          "data": "main",
+          "reason": "2023년 편차 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "second",
+          "kind": "kpi",
+          "variant": "basic",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "3행 3열",
+          "data": "second",
+          "reason": "1880년 편차 · 숫자와 직전 대비 변화를 차례로 볼 때 골라요."
+        },
+        {
+          "id": "extra",
+          "kind": "histogram",
+          "variant": "hist-wide",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 1열",
+          "data": "extra",
+          "reason": "연평균 편차 분포 · 숫자가 몰리는 범위를 크게 나누어 볼 때 골라요."
+        },
+        {
+          "id": "feature",
+          "kind": "trend",
+          "variant": "bar",
+          "size": {
+            "columns": 2,
+            "rows": 1
+          },
+          "slot": "4행 3열",
+          "data": "feature",
+          "reason": "최근 12년 연평균 편차 · 구간마다 값이 얼마나 달랐는지 비교할 때 골라요."
+        }
+      ]
+    }
+  ],
+  "direction": {
+    "product": "최근 12년 편차가 장기 분포의 어디에 있나요?",
+    "character": "간결하고 차분한 보고 화면",
+    "world": "지구 평균기온 편차",
+    "moments": "2023년 편차 · 최근 12년 연평균 편차",
+    "signature": "같은 단위의 값은 같은 축에 정렬"
+  }
+}
